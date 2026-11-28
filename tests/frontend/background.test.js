@@ -1,26 +1,42 @@
-import { backgroundStars, blockedCells, starsForCell } from '../../src/galaxy/background';
+import { blogCellMask, starsForCell, visibleSquare } from '../../src/galaxy/background';
+import { BG_STAR_SIZE, BLOG_CLEAR_PX, CELL_PX, DENSITY } from '../../src/galaxy/config';
 import { cellKey } from '../../src/galaxy/grid';
+import { maxStarsPerCell, twinkleSeconds } from '../../src/galaxy/shaders/background.generated';
 
-const GALAXY = { cols: 16, rows: 8, seed: 3 };
 const CELL = 100;
 const OPTIONS = { cellPx: CELL, density: { min: 0, max: 4 }, size: { min: 1, max: 20 }, minGap: 24, tries: 8 };
 const cellOf = (star) => cellKey(Math.floor(star.x / CELL), Math.floor(star.y / CELL));
 
-describe('blockedCells', () => {
-  test('blocks the blog cell and its 8 neighbors', () => {
-    const blocked = blockedCells([{ col: 5, row: 4 }], GALAXY, 1);
-    expect(blocked.size).toBe(9);
-    for (const [c, r] of [[4, 3], [5, 3], [6, 3], [4, 4], [5, 4], [6, 4], [4, 5], [5, 5], [6, 5]]) expect(blocked.has(cellKey(c, r))).toBe(true);
+describe('blogCellMask', () => {
+  test('one byte per cell, row by row, 255 only where a blog star sits', () => {
+    expect(Array.from(blogCellMask([{ col: 0, row: 0 }, { col: 2, row: 1 }], { cols: 4, rows: 2 }))).toEqual([
+      255, 0, 0, 0,
+      0, 0, 255, 0,
+    ]);
   });
 
-  test('wraps across the seam', () => {
-    const blocked = blockedCells([{ col: 0, row: 0 }], GALAXY, 1);
-    for (const [c, r] of [[15, 7], [0, 7], [1, 7], [15, 0], [15, 1]]) expect(blocked.has(cellKey(c, r))).toBe(true);
+  test('no blog stars is all zeros', () => {
+    expect(Array.from(blogCellMask([], { cols: 2, rows: 2 }))).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('clearing around a blog star', () => {
+  const CLEAR = { ...OPTIONS, clearPx: 30 };
+  const cells = Array.from({ length: 200 }, (_, i) => [i % 20, Math.floor(i / 20)]);
+
+  test('no background star within clearPx of the cell center', () => {
+    for (const [col, row] of cells) {
+      for (const s of starsForCell(col, row, 3, CLEAR)) expect(Math.hypot(s.x - (col + 0.5) * CELL, s.y - (row + 0.5) * CELL)).toBeGreaterThanOrEqual(30);
+    }
   });
 
-  test('radius 0 blocks only the blog cell; overlapping areas are not double counted', () => {
-    expect(blockedCells([{ col: 2, row: 2 }], GALAXY, 0)).toEqual(new Set([cellKey(2, 2)]));
-    expect(blockedCells([{ col: 2, row: 2 }, { col: 3, row: 2 }], GALAXY, 1).size).toBe(12);
+  test('the cell keeps its stars: a star that would land too close tries elsewhere', () => {
+    const count = (options) => cells.reduce((sum, [col, row]) => sum + starsForCell(col, row, 3, options).length, 0);
+    expect(count(CLEAR)).toBeGreaterThan(count(OPTIONS) * 0.97);
+  });
+
+  test('clearPx 0 (no blog star) changes nothing', () => {
+    expect(starsForCell(4, 5, 3, { ...OPTIONS, clearPx: 0 })).toEqual(starsForCell(4, 5, 3, OPTIONS));
   });
 });
 
@@ -61,28 +77,60 @@ describe('starsForCell', () => {
   });
 
   test('a cell with no room drops stars instead of looping forever', () => {
-    const crowded = { ...OPTIONS, density: { min: 50, max: 50 }, minGap: 90 };
-    expect(starsForCell(0, 0, 3, crowded).length).toBeLessThan(50);
+    const crowded = { ...OPTIONS, density: { min: 8, max: 8 }, minGap: 90 };
+    expect(starsForCell(0, 0, 3, crowded).length).toBeLessThan(8);
   });
 });
 
-describe('backgroundStars', () => {
-  test('the whole galaxy generates the same result twice', () => {
-    expect(backgroundStars(GALAXY, new Set(), OPTIONS)).toEqual(backgroundStars(GALAXY, new Set(), OPTIONS));
-  });
+describe('twinkleSeconds', () => {
+  const periods = Array.from({ length: 400 }, (_, i) => twinkleSeconds(i % 20, Math.floor(i / 20), 3, i % 4, 3, 8));
 
-  test('is every unblocked cell\'s stars, in one flat array', () => {
-    const expected = [];
-    for (let col = 0; col < GALAXY.cols; col++) {
-      for (let row = 0; row < GALAXY.rows; row++) expected.push(...starsForCell(col, row, GALAXY.seed, OPTIONS));
+  test('stays between min and max, and is the same for the same star every time', () => {
+    for (const p of periods) {
+      expect(p).toBeGreaterThanOrEqual(3);
+      expect(p).toBeLessThan(8);
     }
-    expect(backgroundStars(GALAXY, new Set(), OPTIONS)).toEqual(expected);
+    expect(twinkleSeconds(7, 2, 3, 1, 3, 8)).toBe(twinkleSeconds(7, 2, 3, 1, 3, 8));
   });
 
-  test('blocked cells get no stars, including across the seam', () => {
-    const blocked = blockedCells([{ col: 0, row: 0 }, { col: 8, row: 4 }], GALAXY, 1);
-    const stars = backgroundStars(GALAXY, blocked, OPTIONS);
-    expect(stars.length).toBeGreaterThan(0);
-    for (const s of stars) expect(blocked.has(cellOf(s))).toBe(false);
+  test('differs across stars, spread over the range', () => {
+    expect(new Set(periods).size).toBeGreaterThan(periods.length * 0.99);
+    const mean = periods.reduce((a, b) => a + b, 0) / periods.length;
+    expect(mean).toBeCloseTo(5.5, 0);
+  });
+});
+
+describe('config fits the shader', () => {
+  test('density stays within the GPU\'s fixed stars per cell, and sizes stay positive (size 0 marks an empty slot)', () => {
+    expect(DENSITY.max).toBeLessThanOrEqual(maxStarsPerCell());
+    expect(BG_STAR_SIZE.min).toBeGreaterThan(0);
+  });
+
+  test('the blog clearing stays under half a cell, so only the blog star\'s own cell can be too close', () => {
+    expect(BLOG_CLEAR_PX).toBeLessThan(CELL_PX / 2);
+  });
+});
+
+describe('visibleSquare', () => {
+  const CELLS = { cols: 100, rows: 100 };
+  const OPTS = { cellPx: 100, maxStarPx: 20 };
+
+  test('flat: reaches the screen corners plus half a star, one cell spare each side', () => {
+    // corner 500 px (600 × 800 screen) + 10 → 6 cells, + 1 spare → 2 × 7 + 1
+    expect(visibleSquare({ width: 800, height: 600 }, 0, CELLS, OPTS)).toEqual({ cols: 15, rows: 15 });
+  });
+
+  test('lensed: reaches the horizon when the corners are past it', () => {
+    // R = 400, corner 500 > R → horizon at R·π/2 ≈ 628 px + 10 → 7 cells, + 1 → 2 × 8 + 1
+    expect(visibleSquare({ width: 800, height: 600 }, 1 / 400, CELLS, OPTS)).toEqual({ cols: 17, rows: 17 });
+  });
+
+  test('lensed: only as far as the corners show when they are inside the horizon', () => {
+    // R = 1000, corner 500 → R·asin(0.5) ≈ 524 px + 10 → 6 cells, + 1 → 2 × 7 + 1
+    expect(visibleSquare({ width: 800, height: 600 }, 1 / 1000, CELLS, OPTS)).toEqual({ cols: 15, rows: 15 });
+  });
+
+  test('never wider than the galaxy, so no cell is drawn twice', () => {
+    expect(visibleSquare({ width: 800, height: 600 }, 0, { cols: 8, rows: 20 }, OPTS)).toEqual({ cols: 8, rows: 15 });
   });
 });

@@ -1,26 +1,38 @@
-import { hash2, mulberry32 } from '../../src/lib/random';
+// The randomness behind background stars (background.glsl's generated copy, identical to the GPU).
+import { hash2, randomAt } from '../../src/galaxy/shaders/background.generated';
 
-const take = (rng, n) => Array.from({ length: n }, rng);
+const take = (seed, n) => Array.from({ length: n }, (_, i) => randomAt(seed, i));
 
-describe('mulberry32', () => {
+describe('the sequence (mulberry32)', () => {
   test('same seed gives the same sequence', () => {
-    expect(take(mulberry32(42), 20)).toEqual(take(mulberry32(42), 20));
+    expect(take(42, 20)).toEqual(take(42, 20));
   });
 
   test('different seeds give different sequences', () => {
-    expect(take(mulberry32(1), 20)).not.toEqual(take(mulberry32(2), 20));
+    expect(take(1, 20)).not.toEqual(take(2, 20));
   });
 
-  test('values stay in [0, 1)', () => {
-    const values = take(mulberry32(7), 10000);
+  test('values stay in [0, 1) and are exact in a GPU float (24 bits)', () => {
+    const values = take(7, 2000);
     expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...values)).toBeLessThan(1);
+    for (const v of values) expect(Number.isInteger(v * 2 ** 24)).toBe(true);
+  });
+
+  test('the largest possible value is still below 1', () => {
+    expect((2 ** 24 - 1) / 2 ** 24).toBeLessThan(1);
+    expect(Math.fround((2 ** 24 - 1) / 2 ** 24)).toBeLessThan(1);
   });
 
   test('values are spread evenly', () => {
-    const values = take(mulberry32(7), 10000);
+    const values = take(7, 2000);
     const mean = values.reduce((a, b) => a + b, 0) / values.length;
     expect(mean).toBeCloseTo(0.5, 1);
+  });
+
+  test('matches the standard JS mulberry32 for seed 42, cut to 24 bits', () => {
+    // First three outputs × 2^32 of the old src/lib/random.js mulberry32(42).
+    expect(take(42, 3)).toEqual([2581720956, 1925393290, 3661312704].map((u) => Math.floor(u / 256) / 2 ** 24));
   });
 });
 
@@ -49,9 +61,9 @@ describe('hash2', () => {
   test('neighboring cells get unrelated sequences', () => {
     const firstValues = [];
     for (let col = 0; col < 50; col++) {
-      for (let row = 0; row < 50; row++) firstValues.push(mulberry32(hash2(col, row, 1))());
+      for (let row = 0; row < 50; row++) firstValues.push(randomAt(hash2(col, row, 1), 0));
     }
-    expect(new Set(firstValues).size).toBe(firstValues.length);
+    expect(new Set(firstValues).size).toBeGreaterThan(firstValues.length * 0.999); // 24 bits allow a rare repeat
     const mean = firstValues.reduce((a, b) => a + b, 0) / firstValues.length;
     expect(mean).toBeCloseTo(0.5, 1);
   });

@@ -9,8 +9,8 @@ from django.urls import path, reverse
 from . import galaxy
 from .models import Blog, Galaxy, Region
 
-# Layout is shown, never edited here: it changes only through blog/galaxy.py. position is legacy until Stars.js goes.
-ALWAYS_READONLY = ('order', 'grid_col', 'grid_row', 'position')
+# Layout is shown, never edited here: it changes only through blog/galaxy.py.
+ALWAYS_READONLY = ('order', 'grid_col', 'grid_row')
 
 # List actions: name → (label, service operation on one freshly loaded post).
 LAYOUT_ACTIONS = {

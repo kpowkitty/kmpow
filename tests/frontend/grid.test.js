@@ -27,7 +27,7 @@ describe('cellKey / cellCenter / worldSize', () => {
   });
 });
 
-describe('torusDelta', () => {
+describe('torusDelta (generated from grid.glsl)', () => {
   test.each([
     [10, 12, 2],
     [12, 10, -2],
@@ -36,8 +36,13 @@ describe('torusDelta', () => {
     [5, 5, 0],
     [0, 32, 32],
     [32, 0, 32],
+    [-70, 5, 11],
   ])('from %i to %i on a ring of 64 is %i', (a, b, expected) => {
-    expect(torusDelta(a, b, 64)).toBe(expected);
+    expect(Array.from(torusDelta([a, b], [b, a], [64, 64]))[0]).toBe(expected);
+  });
+
+  test('each axis wraps on its own size', () => {
+    expect(Array.from(torusDelta([63, 31], [0, 0], [64, 32]))).toEqual([1, 1]);
   });
 });
 

@@ -1,6 +1,5 @@
 from django.db import models
 from django.db.models import Deferrable, F, Q
-from django.core.serializers.json import DjangoJSONEncoder
 
 from .writes import require
 
@@ -103,7 +102,6 @@ class Blog(models.Model):
     title = models.CharField(max_length=200)
     description = models.TextField()
     slug = models.SlugField(unique=True)
-    position = models.JSONField(encoder=DjangoJSONEncoder, null=True, blank=True)  # {"x": 40, "y": 63}; removed once the WebGL galaxy replaces Stars.js
     content = models.TextField()
     order = models.IntegerField(default=0)  # position within its category's constellation
     grid_col = models.PositiveIntegerField(null=True, blank=True)

@@ -5,9 +5,16 @@ const OPTIONS = { cellPx: 100, inertia: 0.92, clickThreshold: 5, keyStep: 100 };
 const START = initialCamera(1000, 1000);
 
 const play = (actions, state = START, options = OPTIONS) => actions.reduce((s, a) => cameraStep(s, a, GALAXY, options), state);
+// Builds a drag from pointer steps (dx, dy) starting at screen (200, 200); actions carry positions.
 const drag = (moves, { endAt } = {}) => {
-  const actions = [{ type: 'drag-start', t: 0 }];
-  moves.forEach(([dx, dy], i) => actions.push({ type: 'drag-move', dx, dy, t: (i + 1) * 16 }));
+  let x = 200;
+  let y = 200;
+  const actions = [{ type: 'drag-start', x, y, t: 0 }];
+  moves.forEach(([dx, dy], i) => {
+    x += dx;
+    y += dy;
+    actions.push({ type: 'drag-move', x, y, t: (i + 1) * 16 });
+  });
   actions.push({ type: 'drag-end', t: endAt ?? moves.length * 16 + 1 });
   return actions;
 };
@@ -15,16 +22,21 @@ const ticks = (n, dt) => Array.from({ length: n }, () => ({ type: 'tick', dt }))
 
 describe('dragging', () => {
   test('dragging right moves the camera left, so the stars follow the pointer', () => {
-    const s = play([{ type: 'drag-start', t: 0 }, { type: 'drag-move', dx: 30, dy: -20, t: 16 }]);
+    const s = play([{ type: 'drag-start', x: 200, y: 200, t: 0 }, { type: 'drag-move', x: 230, y: 180, t: 16 }]);
     expect(s).toMatchObject({ x: 970, y: 1020, dragging: true });
   });
 
+  test('the reducer remembers the pointer, so each move is relative to the last', () => {
+    const s = play(drag([[10, 0], [10, 0], [-5, 5]]).slice(0, -1));
+    expect(s).toMatchObject({ x: 985, y: 995, pointer: { x: 215, y: 205 } });
+  });
+
   test('moves are ignored when not dragging', () => {
-    expect(play([{ type: 'drag-move', dx: 30, dy: 0, t: 16 }])).toEqual(START);
+    expect(play([{ type: 'drag-move', x: 230, y: 200, t: 16 }])).toEqual(START);
   });
 
   test('ticks during a drag do not glide', () => {
-    const s = play([{ type: 'drag-start', t: 0 }, { type: 'drag-move', dx: 30, dy: 0, t: 16 }, ...ticks(5, 16)]);
+    const s = play([{ type: 'drag-start', x: 200, y: 200, t: 0 }, { type: 'drag-move', x: 230, y: 200, t: 16 }, ...ticks(5, 16)]);
     expect(s.x).toBe(970);
   });
 });
@@ -73,7 +85,7 @@ describe('glide', () => {
   });
 
   test('a new drag stops the glide', () => {
-    const s = play([...drag([[20, 0], [20, 0]]), { type: 'drag-start', t: 100 }]);
+    const s = play([...drag([[20, 0], [20, 0]]), { type: 'drag-start', x: 0, y: 0, t: 100 }]);
     expect(s).toMatchObject({ vx: 0, vy: 0 });
   });
 });
@@ -92,6 +104,18 @@ describe('wheel and keys', () => {
 
   test('an unknown key or action changes nothing', () => {
     expect(play([{ type: 'key', dir: 'sideways' }, { type: 'nonsense' }])).toEqual(START);
+  });
+});
+
+describe('center (a focused link shows its star)', () => {
+  test('jumps to the point and stops any glide', () => {
+    const gliding = play(drag([[20, 0], [20, 0]]));
+    expect(gliding.vx).not.toBe(0);
+    expect(play([{ type: 'center', x: 450, y: 250 }], gliding)).toMatchObject({ x: 450, y: 250, vx: 0, vy: 0 });
+  });
+
+  test('wraps like every other move', () => {
+    expect(play([{ type: 'center', x: -50, y: 3250 }])).toMatchObject({ x: 6350, y: 50 });
   });
 });
 

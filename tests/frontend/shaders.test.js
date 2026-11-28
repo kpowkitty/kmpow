@@ -31,6 +31,12 @@ describe('one-off run', () => {
     expect(out).toContain('export { twice, flip };');
   });
 
+  test('functions of every return type are exported', () => {
+    put('types.glsl', 'uint u(uint x) { return x; }\nint i(int x) { return x; }\nivec2 iv(ivec2 x) { return x; }\nbool b(bool x) { return x; }\n');
+    expect(run().status).toBe(0);
+    expect(read('types.generated.js')).toContain('export { u, i, iv, b };');
+  });
+
   test('a second run changes nothing', () => {
     put('a.glsl', GOOD);
     run();
@@ -49,6 +55,31 @@ describe('one-off run', () => {
     expect(status).toBe(1);
     expect(stderr).toContain('a.glsl:');
     expect(read('a.generated.js')).toBe(good);
+  });
+
+  test('a full shader stage (declares main) is exported as text only', () => {
+    const stage = 'in vec2 a_pos;\nvoid main() { gl_Position = vec4(a_pos, 0.0, 1.0); }\n';
+    put('star.vert.glsl', stage);
+    expect(run().status).toBe(0);
+    const out = read('star.vert.generated.js');
+    expect(out).toContain(`export const STAR_VERT_GLSL = ${JSON.stringify(stage)};`);
+    expect(out).not.toContain('function main');
+    expect(out).not.toContain('export {');
+  });
+
+  test.each([
+    ['mod', 'vec2 f(vec2 a, vec2 b) { return mod(a, b); }\n', 'mod()'],
+    ['a vector comparison', 'vec2 f(vec2 a) { return vec2(greaterThan(a, vec2(0.0))); }\n', 'vector comparisons'],
+  ])('a library using %s (mistranslated to JS) is refused', (_, source, message) => {
+    put('lib.glsl', source);
+    const { status, stderr } = run();
+    expect(status).toBe(1);
+    expect(stderr).toContain(message);
+  });
+
+  test('a full shader stage may use them: it never becomes JS', () => {
+    put('stage.frag.glsl', 'out vec4 c;\nvoid main() { c = vec4(mod(1.0, 2.0)); }\n');
+    expect(run().status).toBe(0);
   });
 
   test('a file with no functions is an error', () => {

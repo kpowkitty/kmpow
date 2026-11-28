@@ -1,21 +1,19 @@
 import React from 'react';
-import { BrowserRouter as Router, useLocation, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, useLocation } from 'react-router-dom';
 import FadeAppBar from './FadeAppBar';
 import TwinklyStars from './TwinklyStars';
-import StarFieldContent from './Stars';
-import AboutPage from './AboutPage';
-import ContactPage from './ContactPage';
 import AppRouter from './AppRouter';
 
 function AppContent() {
   const location = useLocation();
+  // The galaxy draws its own background stars.
+  const onGalaxy = location.pathname === '/';
 
   const pageKey = location.pathname;
 
   // determine number of stars based on route
   let starCount;
   switch(location.pathname) {
-    case '/':
     case '/resume':
     case '/blog':
       starCount = 300;
@@ -40,7 +38,7 @@ function AppContent() {
         zIndex: 0, 
         pointerEvents: 'none' 
       }} />
-      <TwinklyStars count={starCount} pageKey={pageKey} />
+      {!onGalaxy &&<TwinklyStars count={starCount} pageKey={pageKey} />}
       <AppRouter />
       <FadeAppBar position="bottom" />
     </>

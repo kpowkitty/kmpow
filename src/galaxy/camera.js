@@ -8,7 +8,8 @@ const RELEASE_STILL_MS = 100; // holding still this long before release means no
 const DEFAULTS = { cellPx: CELL_PX, inertia: INERTIA, clickThreshold: CLICK_THRESHOLD_PX, keyStep: KEY_STEP };
 const KEYS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 
-export const initialCamera = (x = 0, y = 0) => ({ x, y, vx: 0, vy: 0, dragging: false, travel: 0, lastMoveAt: 0, click: false });
+// `pointer` is the dragging pointer's last screen position, so drags need no state outside this reducer.
+export const initialCamera = (x = 0, y = 0) => ({ x, y, vx: 0, vy: 0, dragging: false, pointer: null, travel: 0, lastMoveAt: 0, click: false });
 
 // Glide with velocity decaying by `inertia` per 60 Hz frame, integrated exactly so any frame rate covers the same distance.
 function glide(state, dt, inertia) {
@@ -25,17 +26,20 @@ function glide(state, dt, inertia) {
 function step(state, action, o) {
   switch (action.type) {
     case 'drag-start':
-      return { ...state, vx: 0, vy: 0, dragging: true, travel: 0, lastMoveAt: action.t };
+      return { ...state, vx: 0, vy: 0, dragging: true, pointer: { x: action.x, y: action.y }, travel: 0, lastMoveAt: action.t };
     case 'drag-move': {
       if (!state.dragging) return state;
+      const dx = action.x - state.pointer.x;
+      const dy = action.y - state.pointer.y;
       const elapsed = Math.max(action.t - state.lastMoveAt, 1);
       return {
         ...state,
-        x: state.x - action.dx,
-        y: state.y - action.dy,
-        vx: -action.dx / elapsed,
-        vy: -action.dy / elapsed,
-        travel: state.travel + Math.hypot(action.dx, action.dy),
+        x: state.x - dx,
+        y: state.y - dy,
+        vx: -dx / elapsed,
+        vy: -dy / elapsed,
+        pointer: { x: action.x, y: action.y },
+        travel: state.travel + Math.hypot(dx, dy),
         lastMoveAt: action.t,
       };
     }
@@ -51,6 +55,8 @@ function step(state, action, o) {
       const [kx, ky] = KEYS[action.dir] ?? [0, 0];
       return { ...state, x: state.x + kx * o.keyStep, y: state.y + ky * o.keyStep, vx: 0, vy: 0 };
     }
+    case 'center':
+      return { ...state, x: action.x, y: action.y, vx: 0, vy: 0 };
     case 'tick':
       return state.dragging ? state : glide(state, action.dt, o.inertia);
     default:

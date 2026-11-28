@@ -32,7 +32,6 @@ def test_unknown_slug_is_404(api, seeded):
     assert api.get('/api/blogs/does-not-exist/').status_code == 404
 
 
-def test_post_without_position_is_served(api, seeded):
-    res = api.get('/api/blogs/long-title-no-position/')
-    assert res.status_code == 200
-    assert res.json()['position'] is None
+def test_posts_carry_no_old_position(api, seeded):
+    assert all('position' not in post for post in api.get('/api/blogs/').json())
+    assert 'position' not in api.get('/api/blogs/kyua-test/').json()

@@ -1,44 +1,34 @@
-import { hash2, mulberry32 } from '../lib/random';
-import { BG_STAR_MIN_GAP_PX, BG_STAR_SIZE, BG_STAR_TRIES, BLOG_CLEAR_RADIUS, CELL_PX, DENSITY } from './config';
-import { cellKey, wrap } from './grid';
+import { BG_STAR_MIN_GAP_PX, BG_STAR_SIZE, BG_STAR_TRIES, CELL_PX, DENSITY } from './config';
+import { backgroundStar } from './shaders/background.generated';
 
-const DEFAULTS = { cellPx: CELL_PX, density: DENSITY, size: BG_STAR_SIZE, minGap: BG_STAR_MIN_GAP_PX, tries: BG_STAR_TRIES };
+const DEFAULTS = { cellPx: CELL_PX, density: DENSITY, size: BG_STAR_SIZE, minGap: BG_STAR_MIN_GAP_PX, tries: BG_STAR_TRIES, clearPx: 0 };
 
-export function blockedCells(blogCells, galaxy, radius = BLOG_CLEAR_RADIUS) {
-  const blocked = new Set();
-  for (const { col, row } of blogCells) {
-    for (let dc = -radius; dc <= radius; dc++) {
-      for (let dr = -radius; dr <= radius; dr++) blocked.add(cellKey(wrap(col + dc, galaxy.cols), wrap(row + dr, galaxy.rows)));
-    }
-  }
-  return blocked;
+// One byte per cell, row by row, 255 where a blog star sits; uploaded once for the GPU.
+export function blogCellMask(blogCells, galaxy) {
+  const mask = new Uint8Array(galaxy.cols * galaxy.rows);
+  for (const { col, row } of blogCells) mask[row * galaxy.cols + col] = 255;
+  return mask;
 }
 
-const farEnough = (stars, x, y, minGap) => stars.every((s) => (s.x - x) ** 2 + (s.y - y) ** 2 >= minGap ** 2);
-
+// The same stars the GPU draws for this cell (background.glsl's generated copy). For a cell holding a blog star, pass
+// clearPx (BLOG_CLEAR_PX) to keep them clear of it.
 export function starsForCell(col, row, seed, options = {}) {
-  const { cellPx, density, size, minGap, tries } = { ...DEFAULTS, ...options };
-  const rng = mulberry32(hash2(col, row, seed));
-  const count = density.min + Math.floor(rng() * (density.max - density.min + 1));
+  const { cellPx, density, size, minGap, tries, clearPx } = { ...DEFAULTS, ...options };
   const stars = [];
-  for (let i = 0; i < count; i++) {
-    for (let t = 0; t < tries; t++) {
-      const x = (col + rng()) * cellPx;
-      const y = (row + rng()) * cellPx;
-      if (!farEnough(stars, x, y, minGap)) continue;
-      stars.push({ x, y, size: size.min + rng() * (size.max - size.min), phase: rng() });
-      break;
-    }
+  for (let slot = 0; slot < density.max; slot++) {
+    const [x, y, starSize, phase] = backgroundStar(
+      col, row, seed, slot, cellPx, [density.min, density.max], [size.min, size.max], minGap, tries, clearPx,
+    );
+    if (starSize > 0) stars.push({ x, y, size: starSize, phase });
   }
   return stars;
 }
 
-export function backgroundStars(galaxy, blocked = new Set(), options = {}) {
-  const stars = [];
-  for (let col = 0; col < galaxy.cols; col++) {
-    for (let row = 0; row < galaxy.rows; row++) {
-      if (!blocked.has(cellKey(col, row))) stars.push(...starsForCell(col, row, galaxy.seed, options));
-    }
-  }
-  return stars;
+// The square of cells around the camera that can show background stars: everything out to the globe's horizon (or the
+// screen corners when flat), plus half the biggest star. Never wider than the galaxy, so no cell is drawn twice.
+export function visibleSquare(viewport, invR, cells, { cellPx = CELL_PX, maxStarPx = BG_STAR_SIZE.max } = {}) {
+  const corner = Math.hypot(viewport.width, viewport.height) / 2;
+  const reach = invR > 0 ? Math.asin(Math.min(corner * invR, 1)) / invR : corner;
+  const side = 2 * (Math.ceil((reach + maxStarPx / 2) / cellPx) + 1) + 1;
+  return { cols: Math.min(side, cells.cols), rows: Math.min(side, cells.rows) };
 }

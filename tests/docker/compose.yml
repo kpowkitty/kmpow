@@ -70,5 +70,24 @@ services:
     volumes:
       - devdb-data:/var/lib/postgresql/data
 
+  # Django on localhost:8000 against devdb, with the live backend/ mounted so edits reload. Started by tests/dev.py.
+  # --insecure serves admin's static files although settings.py has DEBUG = False.
+  devserver:
+    <<: *backend
+    profiles: ["dev"]
+    user: "${HOST_UID:-0}:${HOST_GID:-0}"
+    environment:
+      <<: *backend-env
+      DB_HOST: devdb
+    depends_on:
+      devdb:
+        condition: service_healthy
+    volumes:
+      - ../../backend:/repo/backend
+    working_dir: /repo/backend
+    entrypoint: ["python", "manage.py", "runserver", "--insecure", "0.0.0.0:8000"]
+    ports:
+      - "${DEVSERVER_PORT:-8000}:8000"
+
 volumes:
   devdb-data:

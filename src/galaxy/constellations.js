@@ -2,6 +2,7 @@ import { CELL_PX } from './config';
 import { cellCenter, torusDelta, worldSize } from './grid';
 
 const DEFAULTS = { cellPx: CELL_PX, cellOf: (blog) => ({ col: blog.grid_col, row: blog.grid_row }) };
+const toDelta = ([dx, dy]) => ({ dx, dy });
 const isPlaced = ({ col, row }) => Number.isInteger(col) && Number.isInteger(row);
 
 // Built once per blog list. Never sorts: the backend owns ordering, so groups keep the API's order.
@@ -34,7 +35,7 @@ export function buildConstellations(blogs, galaxy, options = {}) {
         from: posts[i - 1].slug,
         to: blog.slug,
         start,
-        delta: { dx: torusDelta(start.x, end.x, width), dy: torusDelta(start.y, end.y, height) },
+        delta: toDelta(torusDelta([start.x, start.y], [end.x, end.y], [width, height])),
       });
     });
   }

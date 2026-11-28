@@ -30,6 +30,7 @@ python3 tests/run.py ci                # what pull requests run
 python3 tests/run.py backend -- -k blog   # extra args go to pytest/jest (single-suite configs)
 python3 tests/run.py update-snapshots  # after changing seed data or serializers; commit tests/seed/api/
 python3 tests/seed_dev.py [component]  # load seed data into a persistent local dev Postgres
+python3 tests/dev.py                   # local backend for `yarn start`: dev Postgres + seed + Django on :8000
 ```
 
 - `tests/seed/data/` is the single source of seed data (edge cases included). Backend tests load it

@@ -50,6 +50,12 @@ describe('lens', () => {
     expect(result([400 * 1.5, 0]).scale).toBeGreaterThan(0);
   });
 
+  test('hidden points sit on the horizon in their own direction, not at the center', () => {
+    const { x, y } = result([400 * 3, 400 * 4]);
+    expect(Math.hypot(x, y)).toBeCloseTo(400, 3);
+    expect(Math.atan2(y, x)).toBeCloseTo(Math.atan2(4, 3), 5);
+  });
+
   test('does not modify its input', () => {
     const d = [120, 80];
     lens(d, INV_R);

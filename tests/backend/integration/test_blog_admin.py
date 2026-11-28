@@ -29,7 +29,7 @@ def test_adding_a_post_places_it_and_reports_the_changes(admin_client, seeded):
 def test_the_add_form_has_no_layout_inputs(admin_client, seeded):
     html = admin_client.get(f'{CHANGELIST}add/').content.decode()
     assert 'name="category"' in html
-    for field in ['order', 'grid_col', 'grid_row', 'position']:
+    for field in ['order', 'grid_col', 'grid_row']:
         assert f'name="{field}"' not in html
 
 

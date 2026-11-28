@@ -1,8 +1,7 @@
 from rest_framework import serializers
 from .models import Blog, Galaxy, Region
 
-# position stays until the WebGL galaxy replaces Stars.js.
-LIST_FIELDS = ["id", "category", "title", "description", "slug", "position"]
+LIST_FIELDS = ["id", "category", "title", "description", "slug"]
 
 
 class BlogSerializer(serializers.ModelSerializer):
