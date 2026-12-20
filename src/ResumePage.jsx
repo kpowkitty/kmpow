@@ -2,6 +2,7 @@ import { Box, Typography, Paper, Divider, Chip, Link } from '@mui/material';
 import { Masonry } from '@mui/lab';
 import ReactMarkdown from 'react-markdown';
 import pluralize from 'pluralize';
+import { Card, Note } from './components/Card';
 import GlassPage from './components/GlassPage';
 import LoadingStars from './LoadingStars';
 import { useResource } from './lib/api';
@@ -16,216 +17,157 @@ const pluralExceptions = {
   'Documentation': 'Documentation',
 };
 
-const displayCategory = (category, count) => {
-  if (count == 1) {
-    return category;
-  }
+const displayCategory = (category, count) =>
+  count === 1 ? category : pluralExceptions[category] || pluralize(category);
 
-  return pluralExceptions[category] || pluralize(category);
-}
+const HEADING = { color: COLOR.green, fontWeight: 'bold' };
+const MUTED = { color: 'rgba(255,255,255,0.7)' };
+const DATES = { color: 'rgba(255,255,255,0.6)' };
+const ITEM = { mb: 3 };
 
-/**
- * Generic Section component for Resume items
- */
-const Section = ({ title, children }) => (
+const CHIP = {
+  backgroundColor: 'rgba(155, 61, 255, 0.2)',
+  color: '#fff',
+  border: '1px solid rgba(155, 61, 255, 0.5)',
+  '&:hover': { backgroundColor: 'rgba(155, 61, 255, 0.3)' },
+  lineHeight: 1.2,
+  px: 1.5,
+  py: 0.5,
+  maxWidth: '100%',
+  height: 'auto',
+  '& .MuiChip-label': {
+    whiteSpace: 'normal',
+    overflow: 'visible',
+    textOverflow: 'unset',
+    lineHeight: 1.2,
+    textAlign: 'center',
+  },
+};
+
+// Shows `empty` instead of the children when there are no items.
+const Section = ({ title, items, empty, children }) => (
   <Box sx={{ mb: 4 }}>
-    <Typography variant="h4" sx={{ color: '#9b3dff', mb: 2, fontWeight: 'bold' }}>
+    <Typography variant="h4" sx={{ color: COLOR.accent, mb: 2, fontWeight: 'bold' }}>
       {title}
     </Typography>
-    <Divider sx={{ bgcolor: 'rgba(155, 61, 255, 0.3)', mb: 3 }} />
-    {children}
+    <Divider sx={{ bgcolor: COLOR.accentLine, mb: 3 }} />
+    {items.length ? children : <Note>{empty}</Note>}
   </Box>
 );
 
-/**
- * Card wrapper for items
- */
-const Card = ({ children }) => (
-  <Box sx={{
-    mb: 3,
-    p: 3,
-    borderRadius: 2,
-    border: '1px solid rgba(155, 61, 255, 0.3)',
-    backgroundColor: 'rgba(155, 61, 255, 0.05)'
-  }}>
-    {children}
+const TechStack = ({ tags }) =>
+  tags?.length ? (
+    <Typography variant="body2" sx={{ ...MUTED, mt: 1 }}>
+      <strong>Tech Stack:</strong> {tags.map((tag) => tag.name).join(', ')}
+    </Typography>
+  ) : null;
+
+const Description = ({ children }) => (
+  <Box sx={{ mt: 2, color: '#fff', '& p': { lineHeight: 1.8 } }}>
+    <ReactMarkdown>{children}</ReactMarkdown>
   </Box>
 );
 
-/**
- * WorkExperienceItem
- */
+const LINKS = {
+  p: ({ children }) => <span>{children}</span>,
+  a: ({ href, children }) => <Link href={href} target="_blank" rel="noopener" sx={{ color: COLOR.link, ml: 1 }}>{children}</Link>,
+};
+
 const WorkExperienceItem = ({ work }) => (
-  <Card>
-    <Typography variant="h5" sx={{ color: '#2cfc03', fontWeight: 'bold' }}>{work.title}</Typography>
+  <Card sx={ITEM}>
+    <Typography variant="h5" sx={HEADING}>{work.title}</Typography>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
       <Typography variant="h6" sx={{ color: '#fff' }}>{work.company}</Typography>
-      <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.6)' }}>
+      <Typography variant="body2" sx={DATES}>
         {work.start_date} - {work.end_date}
       </Typography>
     </Box>
 
     {work.subtitle && (
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5, alignItems: 'center' }}>
-        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)' }}>{work.subtitle}</Typography>
-        {work.links && (
-          <ReactMarkdown
-            components={{
-              p: ({ children }) => <span>{children}</span>,
-              a: ({ href, children }) => <Link href={href} target="_blank" rel="noopener" sx={{ color: COLOR.link, ml: 1 }}>{children}</Link>
-            }}
-          >
-            {work.links}
-          </ReactMarkdown>
-        )}
+        <Typography variant="body2" sx={MUTED}>{work.subtitle}</Typography>
+        {work.links && <ReactMarkdown components={LINKS}>{work.links}</ReactMarkdown>}
       </Box>
     )}
 
-    {work.tech_tags && work.tech_tags.length > 0 && (
-      <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)', mt: 1 }}>
-        <strong>Tech Stack:</strong> {work.tech_tags.map(tag => tag.name).join(', ')}
-      </Typography>
-    )}
-
-    <Box sx={{ mt: 2, color: '#fff', '& p': { lineHeight: 1.8 } }}>
-      <ReactMarkdown>{work.description}</ReactMarkdown>
-    </Box>
+    <TechStack tags={work.tech_tags} />
+    <Description>{work.description}</Description>
   </Card>
 );
 
-
-/**
- * ProjectItem
- */
 const ProjectItem = ({ project }) => (
-  <Card>
+  <Card sx={ITEM}>
     <Link href={project.url} target="_blank" rel="noopener" sx={{ textDecoration: 'none' }}>
-      <Typography variant="h5" sx={{ color: '#2cfc03', fontWeight: 'bold', '&:hover': { color: '#9b3dff' } }}>
+      <Typography variant="h5" sx={{ ...HEADING, '&:hover': { color: COLOR.accent } }}>
         {project.name}
       </Typography>
     </Link>
-    {project.tech_tags && project.tech_tags.length > 0 && (
-      <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)', mt: 1 }}>
-        <strong>Tech Stack:</strong> {project.tech_tags.map(tag => tag.name).join(', ')}
-      </Typography>
-    )}
-    <Box sx={{ mt: 2, color: '#fff', '& p': { lineHeight: 1.8 } }}>
-      <ReactMarkdown>{project.description}</ReactMarkdown>
-    </Box>
+    <TechStack tags={project.tech_tags} />
+    <Description>{project.description}</Description>
   </Card>
 );
 
-/**
- * EducationItem
- */
 const EducationItem = ({ edu }) => (
-  <Card>
-    <Typography variant="h5" sx={{ color: '#2cfc03', fontWeight: 'bold' }}>{edu.school}</Typography>
+  <Card sx={ITEM}>
+    <Typography variant="h5" sx={HEADING}>{edu.school}</Typography>
     <Typography variant="h6" sx={{ color: '#fff', mt: 1 }}>{edu.degree}</Typography>
-    <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.6)', mt: 1 }}>
+    <Typography variant="body2" sx={{ ...DATES, mt: 1 }}>
       Graduation: {edu.graduation_date}{edu.gpa ? ` | GPA: ${edu.gpa}` : ''}
     </Typography>
-    {edu.additional_info && (
-      <Box sx={{ mt: 2, color: '#fff', '& p': { lineHeight: 1.8 } }}>
-        <ReactMarkdown>{edu.additional_info}</ReactMarkdown>
-      </Box>
-    )}
+    {edu.additional_info && <Description>{edu.additional_info}</Description>}
   </Card>
 );
 
-/**
- * SkillCategoryItem
- */
 const SkillCategoryItem = ({ category }) => (
-  <Paper sx={{
-    p: 2,
-    borderRadius: 2,
-    border: '1px solid rgba(155, 61, 255, 0.3)',
-    backgroundColor: 'rgba(155, 61, 255, 0.05)'
-  }}>
-    <Typography variant="h6" sx={{ color: '#2cfc03', fontWeight: 'bold', mb: 2 }}>
+  <Card component={Paper} sx={{ p: 2 }}>
+    <Typography variant="h6" sx={{ ...HEADING, mb: 2 }}>
       {displayCategory(category.category, category.tags.length)}
     </Typography>
-
     <Masonry columns={{ xs: 1 }} spacing={1}>
-      {category.tags.map((tag, i) => (
-        <Chip
-          key={i}
-          label={tag}
-          sx={{
-            backgroundColor: 'rgba(155, 61, 255, 0.2)',
-            color: '#fff',
-            border: '1px solid rgba(155, 61, 255, 0.5)',
-            '&:hover': { backgroundColor: 'rgba(155, 61, 255, 0.3)' },
-            lineHeight: 1.2,           // optional: adjust spacing between lines
-            px: 1.5,                   // horizontal padding
-            py: 0.5,                   // vertical padding
-            maxWidth: '100%',           // ensure it doesn’t overflow container
-            height: 'auto',             // let height expand with text
-            '& .MuiChip-label': {
-              whiteSpace: 'normal',
-              overflow: 'visible',
-              textOverflow: 'unset',
-              lineHeight: 1.2,
-              textAlign: 'center',
-            }
-          }}
-        />
-      ))}
+      {category.tags.map((tag, i) => <Chip key={i} label={tag} sx={CHIP} />)}
     </Masonry>
-  </Paper>
+  </Card>
 );
 
-const ResumePage = () => {
-  const work = useResource('/api/resume/work-experience/');
-  const projectList = useResource('/api/resume/projects/');
-  const educationList = useResource('/api/resume/education/');
-  const techStack = useResource('/api/tech-stack/');
+export default function ResumePage() {
+  const resources = [
+    useResource('/api/resume/work-experience/'),
+    useResource('/api/resume/projects/'),
+    useResource('/api/resume/education/'),
+    useResource('/api/tech-stack/'),
+  ];
 
-  if ([work, projectList, educationList, techStack].some((r) => r.loading)) return <LoadingStars message="Loading..." />;
+  if (resources.some((r) => r.loading)) return <LoadingStars />;
 
-  const workExperience = work.data ?? [];
-  const projects = projectList.data ?? [];
-  const education = educationList.data ?? [];
-  const skills = (techStack.data ?? []).map(cat => ({ category: cat.category, tags: cat.tags }));
+  if (resources.some((r) => r.error)) {
+    return (
+      <GlassPage title="Resume">
+        <Note>The resume couldn&apos;t be loaded. Please try again later.</Note>
+      </GlassPage>
+    );
+  }
+
+  const [work, projects, education, skills] = resources.map((r) => r.data ?? []);
 
   return (
     <GlassPage title="Resume">
+      <Section title="Work Experience" items={work} empty="No work experience added yet.">
+        {work.map((w) => <WorkExperienceItem key={w.id} work={w} />)}
+      </Section>
 
-          <Section title="Work Experience">
-            {workExperience.length ? workExperience.map(w => <WorkExperienceItem key={w.id} work={w} />)
-              : <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>No work experience added yet.</Typography>}
-          </Section>
+      <Section title="Projects" items={projects} empty="No projects added yet.">
+        {projects.map((p) => <ProjectItem key={p.id} project={p} />)}
+      </Section>
 
-          <Section title="Projects">
-            {projects.length ? projects.map(p => <ProjectItem key={p.id} project={p} />)
-              : <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>No projects added yet.</Typography>}
-          </Section>
+      <Section title="Education" items={education} empty="No education added yet.">
+        {education.map((e) => <EducationItem key={e.id} edu={e} />)}
+      </Section>
 
-          <Section title="Education">
-            {education.length ? education.map(e => <EducationItem key={e.id} edu={e} />)
-              : <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>No education added yet.</Typography>}
-          </Section>
-
-
-          <Section title="Skills and Passions">
-            {skills.length ? (
-              <Masonry
-                columns={{ xs: 1, sm: 2, md: 3 }}
-                spacing={2}
-              >
-                {skills.map((s, i) => (
-                  <SkillCategoryItem key={i} category={s} />
-                ))}
-              </Masonry>
-            ) : (
-              <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>
-                No skills added yet.
-              </Typography>
-            )}
-          </Section>
+      <Section title="Skills and Passions" items={skills} empty="No skills added yet.">
+        <Masonry columns={{ xs: 1, sm: 2, md: 3 }} spacing={2}>
+          {skills.map((s, i) => <SkillCategoryItem key={i} category={s} />)}
+        </Masonry>
+      </Section>
     </GlassPage>
   );
-};
-
-export default ResumePage;
+}

@@ -33,150 +33,104 @@ const INTRO = (
   </>
 );
 
-function ContactPage() {
-  const [formStatus, setFormStatus] = useState("");
-  
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    message: "",
-  });
+const FIELDS = [
+  { name: 'name', label: 'Name' },
+  { name: 'email', label: 'Email', type: 'email' },
+  { name: 'message', label: 'Message', multiline: true, rows: 4 },
+];
 
-  const HandleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+const EMPTY = { name: '', email: '', message: '' };
+
+const FIELD = {
+  mb: 2,
+  '& .MuiOutlinedInput-root': {
+    '& fieldset': { borderColor: 'rgba(155, 61, 255, 0.5)' },
+    '&:hover fieldset': { borderColor: COLOR.accent },
+    '&.Mui-focused fieldset': { borderColor: COLOR.accent },
+  },
+  '& .MuiInputLabel-root': { color: '#ccc' },
+  '& .MuiOutlinedInput-input': { color: 'white' },
+};
+
+const ALERTS = {
+  success: { severity: 'success', text: "Thank you for your message! I'll get back to you soon." },
+  error: { severity: 'error', text: 'Sorry, there was a problem sending your message. Please try again.' },
+};
+
+const SEND_BUTTON = {
+  mt: 1,
+  py: 1.5,
+  color: 'white',
+  borderColor: 'white',
+  transition: 'all 0.3s ease',
+  '&:hover': {
+    color: COLOR.accent,
+    borderColor: COLOR.accent,
+    bgcolor: 'transparent',
+    transform: 'scale(1.05)',
+  },
+  '&.Mui-disabled': {
+    color: 'rgba(255, 255, 255, 0.5)',
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+};
+
+export default function ContactPage() {
+  const [status, setStatus] = useState('');
+  const [form, setForm] = useState(EMPTY);
+  const sending = status === 'submitting';
+  const alert = ALERTS[status];
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm((current) => ({ ...current, [name]: value }));
   };
 
-  const HandleSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-
     try {
-      setFormStatus("submitting");
-      await postJSON('/api/contact/', formData);
-      setFormStatus("success");
-      setFormData({ name: "", email: "", message: "" });
+      setStatus('submitting');
+      await postJSON('/api/contact/', form);
+      setStatus('success');
+      setForm(EMPTY);
     } catch (error) {
-      setFormStatus("error");
-      console.error("Error submitting form:", error);
+      setStatus('error');
+      console.error('Error submitting form:', error);
     }
   };
 
   return (
     <GlassPage title="Contact Me" intro={INTRO}>
-          <Box component="form" onSubmit={HandleSubmit}>
-            <Typography variant="h5" sx={{ mb: 3, color: '#9b3dff' }}>
-              Send a Message
-            </Typography>
+      <Box component="form" onSubmit={handleSubmit}>
+        <Typography variant="h5" sx={{ mb: 3, color: COLOR.accent }}>
+          Send a Message
+        </Typography>
 
-            {formStatus === 'success' && (
-              <Alert 
-                severity="success" 
-                sx={{ mb: 3, '& .MuiAlert-message': { color: 'text.primary' } }}
-              >
-                Thank you for your message! I'll get back to you soon.
-              </Alert>
-            )}
-            
-            {formStatus === 'error' && (
-              <Alert 
-                severity="error"
-                sx={{ mb: 3, '& .MuiAlert-message': { color: 'text.primary' } }}
-              >
-                Sorry, there was a problem sending your message. Please try again.
-              </Alert>
-            )}
-            
-            <TextField
-              fullWidth
-              label="Name"
-              margin="normal"
-              required
-              onChange={HandleChange}
-              type="name"
-              name="name"
-              variant="outlined"
-              sx={{
-                mb: 2,
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': { borderColor: 'rgba(155, 61, 255, 0.5)' },
-                  '&:hover fieldset': { borderColor: '#9b3dff' },
-                  '&.Mui-focused fieldset': { borderColor: '#9b3dff' },
-                },
-                '& .MuiInputLabel-root': { color: '#ccc' },
-                '& .MuiOutlinedInput-input': { color: 'white' },
-              }}
-            />
-            
-            <TextField
-              fullWidth
-              label="Email"
-              margin="normal"
-              required
-              onChange={HandleChange}
-              type="email"
-              name="email"
-              variant="outlined"
-              sx={{
-                mb: 2,
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': { borderColor: 'rgba(155, 61, 255, 0.5)' },
-                  '&:hover fieldset': { borderColor: '#9b3dff' },
-                  '&.Mui-focused fieldset': { borderColor: '#9b3dff' },
-                },
-                '& .MuiInputLabel-root': { color: '#ccc' },
-                '& .MuiOutlinedInput-input': { color: 'white' },
-              }}
-            />
-            
-            <TextField
-              fullWidth
-              label="Message"
-              margin="normal"
-              type="message"
-              name="message"
-              required
-              onChange={HandleChange}
-              multiline
-              rows={4}
-              variant="outlined"
-              sx={{
-                mb: 3,
-                '& .MuiOutlinedInput-root': {
-                  '& fieldset': { borderColor: 'rgba(155, 61, 255, 0.5)' },
-                  '&:hover fieldset': { borderColor: '#9b3dff' },
-                  '&.Mui-focused fieldset': { borderColor: '#9b3dff' },
-                },
-                '& .MuiInputLabel-root': { color: '#ccc' },
-                '& .MuiOutlinedInput-input': { color: 'white' },
-              }}
-            />
-            
-            <Button
-              type="submit"
-              variant="outlined"
-              endIcon={formStatus === 'submitting' ? null : <SendIcon />}
-              disabled={formStatus === 'submitting'}
-              sx={{
-                color: 'white',
-                borderColor: 'white',
-                transition: 'all 0.3s ease',
-                '&:hover': {
-                  color: COLOR.accent,
-                  borderColor: COLOR.accent,
-                  bgcolor: 'transparent',
-                  transform: 'scale(1.05)',
-                },
-                '&.Mui-disabled': {
-                  color: 'rgba(255, 255, 255, 0.5)',
-                  borderColor: 'rgba(255, 255, 255, 0.3)',
-                },
-                py: 1.5,
-              }}
-            >
-              {formStatus === 'submitting' ? 'Sending...' : 'Send Message'}
-            </Button>
-          </Box>
+        {alert && (
+          <Alert severity={alert.severity} sx={{ mb: 3, '& .MuiAlert-message': { color: 'text.primary' } }}>
+            {alert.text}
+          </Alert>
+        )}
+
+        {FIELDS.map(({ name, ...field }) => (
+          <TextField
+            key={name}
+            name={name}
+            value={form[name]}
+            onChange={handleChange}
+            required
+            fullWidth
+            margin="normal"
+            variant="outlined"
+            sx={FIELD}
+            {...field}
+          />
+        ))}
+
+        <Button type="submit" variant="outlined" endIcon={sending ? null : <SendIcon />} disabled={sending} sx={SEND_BUTTON}>
+          {sending ? 'Sending...' : 'Send Message'}
+        </Button>
+      </Box>
     </GlassPage>
   );
-};
-
-export default ContactPage;
+}

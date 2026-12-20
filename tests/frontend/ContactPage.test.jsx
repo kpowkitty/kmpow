@@ -21,9 +21,18 @@ test('sends the message to /api/contact/ and says thanks', async () => {
   expect(screen.getByText(/Thank you for your message!/)).toBeInTheDocument();
 });
 
-test('a failed send shows the error', async () => {
+const fieldValues = () => Object.keys(FORM).map((label) => screen.getByRole('textbox', { name: new RegExp(`^${label}`) }).value);
+
+test('a sent message clears the form', async () => {
+  mockApi({ '/api/contact/': { status: 201, body: {} } });
+  await send();
+  expect(fieldValues()).toEqual(['', '', '']);
+});
+
+test('a failed send shows the error and keeps what was typed', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   mockApi({ '/api/contact/': { status: 500, body: {} } });
   await send();
   expect(screen.getByText(/there was a problem sending your message/)).toBeInTheDocument();
+  expect(fieldValues()).toEqual(Object.values(FORM));
 });

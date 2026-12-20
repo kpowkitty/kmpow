@@ -1,44 +1,41 @@
-import { Box, Typography } from '@mui/material';
+import Typography from '@mui/material/Typography';
+import { Card, Note } from './components/Card';
 import GlassPage from './components/GlassPage';
 import LoadingStars from './LoadingStars';
 import { useResource } from './lib/api';
 
-const AboutPage = () => {
-  const { data, loading } = useResource('/api/about/');
-  const aboutContent = data?.[0] ?? null; // the latest entry
+const TEXT = { color: '#fff', lineHeight: 1.8 };
 
+export default function AboutPage() {
+  const { data, error, loading } = useResource('/api/about/');
   if (loading) return <LoadingStars message="Loading About Page..." />;
 
+  if (error) {
+    return (
+      <GlassPage title="About Me">
+        <Note>This page couldn&apos;t be loaded. Please try again later.</Note>
+      </GlassPage>
+    );
+  }
+
+  const about = data?.[0]; // the latest entry
+  if (!about) {
+    return (
+      <GlassPage title="About Me">
+        <Note>Nothing here yet.</Note>
+      </GlassPage>
+    );
+  }
+
+  const sections = [about.section_1, about.section_2, about.section_3].filter(Boolean);
+
   return (
-    <GlassPage title={aboutContent.title || 'About Me'}>
-          <Box
-            sx={{
-              p: 3,
-              borderRadius: 2,
-              border: '1px solid rgba(155, 61, 255, 0.3)',
-              backgroundColor: 'rgba(155, 61, 255, 0.05)',
-            }}
-          >
-            {aboutContent.section_1 && (
-              <Typography variant="body1" sx={{ color: '#fff', lineHeight: 1.8, mb: 2 }}>
-                {aboutContent.section_1}
-              </Typography>
-            )}
-
-            {aboutContent.section_2 && (
-              <Typography variant="body1" sx={{ color: '#fff', lineHeight: 1.8, mb: 2 }}>
-                {aboutContent.section_2}
-              </Typography>
-            )}
-
-            {aboutContent.section_3 && (
-              <Typography variant="body1" sx={{ color: '#fff', lineHeight: 1.8 }}>
-                {aboutContent.section_3}
-              </Typography>
-            )}
-          </Box>
+    <GlassPage title={about.title || 'About Me'}>
+      <Card sx={{ '& p + p': { mt: 2 } }}>
+        {sections.map((text, i) => (
+          <Typography key={i} variant="body1" sx={TEXT}>{text}</Typography>
+        ))}
+      </Card>
     </GlassPage>
   );
-};
-
-export default AboutPage;
+}
