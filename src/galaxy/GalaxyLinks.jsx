@@ -10,7 +10,8 @@ const HEADING = { color: '#43fc1e', fontSize: '16px', fontWeight: 'normal', marg
 const LIST = { listStyle: 'none', margin: 0, padding: 0 };
 const LINK = { color: '#9b3dff', lineHeight: 2 };
 
-// A real link to every post, one list per constellation, in the API's order. Focusing a link shows its star.
+// A real link to every post, one list per constellation, in the API's order. Focusing a link shows its star
+// (the fallback page has no star to show, so the handlers are optional).
 export default function GalaxyLinks({ groups, visible, onFocusPost, onBlurPost }) {
   return (
     <nav aria-label="Blog posts" style={visible ? SHOWN : HIDDEN}>
@@ -20,7 +21,7 @@ export default function GalaxyLinks({ groups, visible, onFocusPost, onBlurPost }
           <ul style={LIST}>
             {posts.map((post) => (
               <li key={post.slug}>
-                <Link to={`/content/${post.slug}`} style={LINK} onFocus={() => onFocusPost(post.slug)} onBlur={() => onBlurPost(post.slug)}>
+                <Link to={`/content/${post.slug}`} style={LINK} onFocus={() => onFocusPost?.(post.slug)} onBlur={() => onBlurPost?.(post.slug)}>
                   {post.title}
                 </Link>
               </li>

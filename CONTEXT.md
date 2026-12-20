@@ -3,7 +3,7 @@
 Read this first in a new session; it captures the state and decisions so far.
 
 ## Project
-- Personal site **kmpow.com**: React 19 (Vite, MUI 7, React Router 7) frontend in `src/`, Django + DRF backend in `backend/` (apps: `blog`, `about`, `resume`, `contact`). Postgres in production, hosted on FreeBSD + Nginx.
+- Personal site **kmpow.com**: React 19.3 (Vite, MUI 7, React Router 7) frontend in `src/`, Django + DRF backend in `backend/` (apps: `blog`, `about`, `resume`, `contact`). Postgres in production, hosted on FreeBSD + Nginx.
 - Work happens on branch **`refresh`** (not `main`).
 - Goal of the refresh:
   1. Rebuild the home "galaxy" splash, where blog posts are stars and posts in the same category form constellations, as a deterministic grid.
@@ -15,7 +15,7 @@ Read this first in a new session; it captures the state and decisions so far.
 - Everything must be **composable, configurable and idempotent**.
 - **DO NOT change any visual styling.** Every color, size, shadow and animation stays identical; styling will be discussed separately later. Exception: the galaxy is being redrawn in WebGL, so there it must *look* the same, checked side by side against the old DOM version.
 - Keep comments minimal. The user trimmed docstrings and comments, so match the sparse style.
-- Do the work in parts, in this order: **1. tests → 2. grid → 3. backend → 4. stars (WebGL) → 5. routes (done) → 6. Vite (done) → camera memory → 7. cleanup → styling** (backend and stars were swapped on 2026-11-06). Pause after each part so the user can run it.
+- Do the work in parts, in this order: **1. tests → 2. grid → 3. backend → 4. stars (WebGL) → 5. routes (done) → 6. Vite (done) → camera memory (done) → 7. cleanup → styling** (backend and stars were swapped on 2026-11-06). Pause after each part so the user can run it.
 - **Fix the root cause; never monkey patch** downstream (for example, the frontend never re-sorts API data; the backend owns ordering).
 
 ## Decisions already made (don't re-ask)
@@ -118,11 +118,11 @@ tests/
 - **Prop mismatch:** `LoadingStars` passes `starCount`, but `TwinklyStars` expects `count`.
 - **`order` field (FIXED: backend 2026-11-06, frontend in Part 5):** the API returns posts ordered by `category, order, slug`, and `BlogAccessories` uses `neighbors()` with no client sort. Rule: the backend owns ordering, and the frontend never re-sorts.
 - **Resume ties (FIXED 2026-11-16):** see the backend section.
-- **Lint findings (`yarn lint`, as of Part 6):** 24 errors, 1 warning:
+- **Lint findings (`yarn lint`, as of Part 6):** 22 errors, 1 warning (`src/galaxy` and `tests/` are clean):
   - unused `React`/`useEffect`/`EmailIcon` imports (About, Contact, LoadingStars, Resume);
   - BlogPage's Markdown overrides destructure `node` only to drop it;
-  - `TwinklyStars` calls `Math.random()` during render, and lists an unneeded `pageKey` dependency;
-  - `Galaxy.jsx` writes `navigate.current` during render and calls `setFailed` inside the layout effect (React Compiler rules `react-hooks/refs`, `react-hooks/set-state-in-effect`). These need a small redesign, not a disable comment.
+  - `TwinklyStars` calls `Math.random()` during render, and lists an unneeded `pageKey` dependency.
+  - FIXED (2026-12-19): `Galaxy.jsx`'s two React Compiler findings (see the Galaxy notes: `useEffectEvent`, `FallbackBoundary`).
 
   Fix in Part 7, then add lint and `yarn build` to CI.
 - **Unordered API:** the About list API sorts by `-updated_at` only (ties unordered). The blog list is fixed (see `order` above).
@@ -163,7 +163,17 @@ tests/
     - Blog stars and constellation lines stay at depth 1, so clicks and the JS lens math stay exact.
     - Background stars could take a hashed per-star depth in the shader.
     - `TwinklyStars` (site-wide fixed CSS dots, on every page) could become the farthest layer: fixed, or a slow drift. Decide by eye once the shader background stars exist.
-  - **Next feature after the Vite part (user, 2026-12-19): remember the camera.** Today the camera is a `useRef` in `Galaxy`, so leaving `/` loses it and coming back starts at the origin. Decided: save only `x, y` in `sessionStorage` (survives navigating around the site and a refresh; a new tab starts at the origin). Restore on mount instead of `initialCamera(origin)`; save on unmount and on `pagehide`. Every way back to `/` restores it (home icon, browser back, the back arrow, which only goes home from a constellation's first post). Known edge: a deploy that re-anchors the seam or grows the galaxy shifts coordinates, so a saved spot can land elsewhere.
+  - DONE (after Part 6, user 2026-12-19) **The galaxy remembers the camera.**
+    - `galaxy/cameraMemory.js` keeps only `x, y` in `sessionStorage` (key `galaxy:camera`). It survives navigating around the site and a refresh; a new tab starts at the origin.
+    - `Galaxy` starts a new camera from the saved spot, or the origin if there's none. It saves on unmount and on `pagehide`, so every way back to `/` restores it: home icon, browser back, and the back arrow (which only goes home from a constellation's first post).
+    - Blocked storage or a corrupted value just means no memory, never an error. The no-WebGL fallback saves nothing.
+    - Tests: `cameraMemory.test.jsx` (the renderer is stubbed, since jsdom has no WebGL).
+  - DONE (2026-12-19) **`Galaxy.jsx` follows the React Compiler rules** (React 19.3):
+    - A star click calls `openPost`, a `useEffectEvent`, instead of a `navigate` ref written during render.
+    - The no-WebGL fallback is `FallbackBoundary.jsx`, an error boundary. `createRenderer` throws inside the layout effect, and the boundary logs `galaxy: <error>` and shows the link list, so there's no `failed` state set inside the effect.
+    - `Galaxy` (the only export, so still the Fast Refresh boundary) wraps the unexported `GalaxyCanvas`. Fast Refresh retries a failed boundary after an edit.
+    - Any error in the drawn galaxy now falls back to the link list instead of a blank page.
+    - Known edge: a deploy that re-anchors the seam or grows the galaxy shifts coordinates, so a saved spot can land elsewhere.
   - **Idea for later (user, 2026-11-17): star viewer.** Clicking a star zooms in on it and shows a short description of the post beside it (instead of navigating straight away). What's already in place and what it needs:
     - In place: `interact` resolves a click to a star index; `/api/galaxy/` already sends `description`; the `center` camera action (step 7, an instant jump) is the first piece of fly-to.
     - Needs: a camera zoom (one scale applied before `lens()` in every vertex shader and in `projectStars`); an animated fly-to (target + easing in `camera.js`); sharper stars up close (bigger sprite texture or the star shape drawn in the shader); and the panel overlay, anchored like the tooltip.
@@ -221,7 +231,7 @@ tests/
     - Node 24 on FreeBSD (`www/node24`) for builds.
     - Check once with `curl -I` on a prod `/api/` URL: an ETag (Nginx gzip makes it `W/"…"`, which Django still matches) and `Cache-Control: no-cache`; a repeat with `If-None-Match` gives 304.
   - To verify on the Mac: `python3 tests/run.py ci` (the `start_db` change under Docker Desktop).
-- **Part 6 (Vite) is done** (decided 2026-12-19: CRA is deprecated; move before cleanup so lint fixes target the new setup). NEXT: the camera-memory feature (see Part 4 ideas), then Part 7 = cleanup / dedupe (below), then styling.
+- **Part 6 (Vite) is done** (decided 2026-12-19: CRA is deprecated; move before cleanup so lint fixes target the new setup). Then the camera memory (done, see Part 4 ideas). NEXT: Part 7 = cleanup / dedupe (below), then styling.
   - **Vite 8** (Rolldown) + `@vitejs/plugin-react` replace `react-scripts`. `index.html` lives at the repo root and loads `/src/index.jsx`.
   - **`vite.config.js` is the one config** for dev, build and tests:
     - dev server on port 3000 (`strictPort`), proxying `/api` to `tests/dev.py`'s Django on :8000;
@@ -354,7 +364,7 @@ tests/
 - `TwinklyStars`: seeded per page and pure (fixes the `react-hooks/purity` errors). `LoadingStars` passes `starCount`, but `TwinklyStars` reads `count`.
 - DONE (Part 5) `BlogAccessories`: `useGalaxy()` + `neighbors`.
 - Fix the two Part 5 bugs (contact fields don't clear, AboutPage null crash), and About's no-op `overflow` effect.
-- Fix every `yarn lint` finding (see Bugs found), including the `Galaxy.jsx` React Compiler ones, then add `lint` and `yarn build` suites to `tests/config.py` / CI.
+- Fix every remaining `yarn lint` finding (see Bugs found), then add `lint` and `yarn build` suites to `tests/config.py` / CI.
 - Unused packages: `marked`, `resend` (a server email SDK), `@testing-library/user-event`. Move the `@testing-library/*` packages to devDependencies. Bump `@mui/lab` (7.0.0 wants `@mui/material` ≥ 7.3.3).
 - `input.js`: `setPointerCapture?.(…)` → a plain call (the `?.` only existed for the old jsdom).
 - **Bundle size:** `yarn build` makes one 1.5 MB JS file (496 kB gzip), so the home page downloads Markdown, Prism and Masonry before the galaxy starts. Split by route (`React.lazy` in `routes.jsx`) and switch BlogPage to Prism's light build with only the languages the posts use.

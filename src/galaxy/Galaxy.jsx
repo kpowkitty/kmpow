@@ -1,7 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { initialCamera } from './camera';
+import { loadCamera, saveCamera } from './cameraMemory';
 import { BLOG_STAR, lensInvRadius } from './config';
 import GalaxyLinks from './GalaxyLinks';
 import { cellCenter } from './grid';
@@ -10,11 +11,13 @@ import { applyInput, attachInput, createInputQueue } from './input';
 import { galaxyCells, galaxyWorld, originCamera, starCenters } from './instances';
 import { interact, tooltipAnchor } from './interaction';
 import { projectStars } from './pick';
+import FallbackBoundary from './FallbackBoundary';
 import { createRenderer } from './renderer';
 import { useGalaxy } from './useGalaxy';
 
-// touch-action: none lets touch drags pan the galaxy instead of scrolling the page (not needed for the fallback list).
 const LAYER = { position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 1 };
+// touch-action: none lets touch drags pan the galaxy instead of scrolling the page (not needed for the fallback list).
+const DRAWN = { ...LAYER, touchAction: 'none' };
 
 // The old page's tooltip styles; anchored at the star's center (tooltipAnchor), not the old icon corner.
 const TOOLTIP = {
@@ -23,19 +26,28 @@ const TOOLTIP = {
 };
 
 // Exports only this component, so Fast Refresh treats it as the hot-update boundary: editing a shader or config.js
-// re-runs the effect below (new renderer) while the camera and input queue refs survive.
+// re-runs GalaxyCanvas's effect (new renderer) while the camera and input queue refs survive.
 export default function Galaxy() {
+  const { galaxy, constellations } = useGalaxy();
+  const fallback = (
+    <div style={LAYER}>{constellations && <GalaxyLinks groups={constellations.groups} visible />}</div>
+  );
+  return (
+    <FallbackBoundary fallback={fallback}>
+      <GalaxyCanvas galaxy={galaxy} constellations={constellations} />
+    </FallbackBoundary>
+  );
+}
+
+function GalaxyCanvas({ galaxy, constellations }) {
   const layer = useRef(null);
   const canvas = useRef(null);
   const tooltip = useRef(null);
   const camera = useRef(null);
   const input = useRef(null);
-  const navigateTo = useNavigate();
-  const navigate = useRef(navigateTo);
-  navigate.current = navigateTo; // the frame loop always uses the latest without re-running the effect
-  const { galaxy, constellations } = useGalaxy();
+  const navigate = useNavigate();
+  const openPost = useEffectEvent((slug) => navigate(`/content/${slug}`)); // latest navigate, no effect re-run
   const [label, setLabel] = useState(null); // { title, left, top } of the hovered star
-  const [failed, setFailed] = useState(false); // no WebGL2 (or shaders didn't compile): the link list is the page
   const starIndex = useMemo(() => new Map(galaxy?.stars.map((star, i) => [star.slug, i])), [galaxy]);
 
   const focusPost = (slug) => {
@@ -52,8 +64,10 @@ export default function Galaxy() {
   // runs against detached refs (a passive cleanup runs after paint; a transition navigation leaves that gap).
   useLayoutEffect(() => {
     if (!galaxy) return undefined;
-    const origin = originCamera(galaxy);
-    camera.current ??= initialCamera(origin.x, origin.y);
+    if (!camera.current) {
+      const start = loadCamera() ?? originCamera(galaxy);
+      camera.current = initialCamera(start.x, start.y);
+    }
     input.current ??= createInputQueue();
     const cells = galaxyCells(galaxy);
     const world = galaxyWorld(galaxy);
@@ -91,19 +105,17 @@ export default function Galaxy() {
         tooltip.current.style.left = `${anchor.left}px`;
         tooltip.current.style.top = `${anchor.top}px`;
       }
-      if (clicked >= 0) navigate.current(`/content/${galaxy.stars[clicked].slug}`);
+      if (clicked >= 0) openPost(galaxy.stars[clicked].slug);
     };
 
-    try {
-      renderer = createRenderer(canvas.current, { galaxy, edges: constellations.edges, getCamera: () => camera.current, onFrame });
-    } catch (error) {
-      console.error('galaxy:', error);
-      setFailed(true);
-      return undefined;
-    }
-    setFailed(false);
+    // Throws without WebGL2 or when a shader won't compile; FallbackBoundary then shows the link list.
+    renderer = createRenderer(canvas.current, { galaxy, edges: constellations.edges, getCamera: () => camera.current, onFrame });
     const detach = attachInput(layer.current, input.current);
+    const remember = () => saveCamera(camera.current); // leaving `/`, and pagehide for a refresh or closed tab
+    window.addEventListener('pagehide', remember);
     return () => {
+      window.removeEventListener('pagehide', remember);
+      remember();
       detach();
       renderer.destroy();
       setLabel(null);
@@ -111,9 +123,9 @@ export default function Galaxy() {
   }, [galaxy, constellations]);
 
   return (
-    <div ref={layer} style={failed ? LAYER : { ...LAYER, touchAction: 'none' }}>
-      <canvas ref={canvas} style={{ display: failed ? 'none' : 'block', width: '100%', height: '100%' }} />
-      {constellations && <GalaxyLinks groups={constellations.groups} visible={failed} onFocusPost={focusPost} onBlurPost={blurPost} />}
+    <div ref={layer} style={DRAWN}>
+      <canvas ref={canvas} style={{ display: 'block', width: '100%', height: '100%' }} />
+      {constellations && <GalaxyLinks groups={constellations.groups} visible={false} onFocusPost={focusPost} onBlurPost={blurPost} />}
       {label && (
         <div ref={tooltip} style={{ ...TOOLTIP, left: `${label.left}px`, top: `${label.top}px` }}>
           {label.title}
