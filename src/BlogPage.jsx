@@ -7,10 +7,10 @@ import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import rehypeRaw from 'rehype-raw';
 import remarkGfm from 'remark-gfm';
 import './BlogPage.css';
-import BlogAccessories from './BlogAccessories.js';
-import GlassPage from './components/GlassPage.js';
-import { useResource } from './lib/api.js';
-import NotFound from './NotFound.js';
+import BlogAccessories from './BlogAccessories';
+import GlassPage from './components/GlassPage';
+import { useResource } from './lib/api';
+import NotFound from './NotFound';
 
 // Define custom style for variables
 const customStyle = {

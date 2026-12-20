@@ -19,7 +19,7 @@ test('an unknown path shows the 404 page with a link home', async () => {
 });
 
 test('an unknown post shows the 404 page', async () => {
-  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   await renderApp('/content/no-such-post');
   expectNotFound();
   expect(error).toHaveBeenCalledWith('api:', expect.objectContaining({ status: 404 }));

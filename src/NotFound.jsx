@@ -1,6 +1,6 @@
 import Typography from '@mui/material/Typography';
 import { Link } from 'react-router';
-import GlassPage from './components/GlassPage.js';
+import GlassPage from './components/GlassPage';
 
 const TEXT = { color: '#2DE600', textAlign: 'center' };
 

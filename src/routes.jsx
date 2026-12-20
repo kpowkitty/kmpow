@@ -2,12 +2,12 @@ import ContactMailIcon from '@mui/icons-material/ContactMail';
 import DescriptionIcon from '@mui/icons-material/Description';
 import HomeIcon from '@mui/icons-material/Home';
 import InfoIcon from '@mui/icons-material/Info';
-import AboutPage from './AboutPage.js';
-import BlogPage from './BlogPage.js';
-import ContactPage from './ContactPage.js';
-import Galaxy from './galaxy/Galaxy.js';
-import NotFound from './NotFound.js';
-import ResumePage from './ResumePage.js';
+import AboutPage from './AboutPage';
+import BlogPage from './BlogPage';
+import ContactPage from './ContactPage';
+import Galaxy from './galaxy/Galaxy';
+import NotFound from './NotFound';
+import ResumePage from './ResumePage';
 
 // Every page, once. path/element are React Router's; nav is the nav-bar icon; twinkle is the
 // TwinklyStars count (null: the galaxy draws its own stars).

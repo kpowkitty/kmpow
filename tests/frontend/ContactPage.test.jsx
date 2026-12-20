@@ -22,7 +22,7 @@ test('sends the message to /api/contact/ and says thanks', async () => {
 });
 
 test('a failed send shows the error', async () => {
-  jest.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   mockApi({ '/api/contact/': { status: 500, body: {} } });
   await send();
   expect(screen.getByText(/there was a problem sending your message/)).toBeInTheDocument();

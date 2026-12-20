@@ -9,7 +9,7 @@ function Reader({ url, store }) {
 }
 
 test('readers of one URL share a single request', async () => {
-  const fetch = jest.fn(() => respond({ name: 'galaxy' }));
+  const fetch = vi.fn(() => respond({ name: 'galaxy' }));
   const store = createApiStore(fetch);
   await act(async () => {
     render(<><Reader url="/api/galaxy/" store={store} /><Reader url="/api/galaxy/" store={store} /></>);
@@ -19,7 +19,7 @@ test('readers of one URL share a single request', async () => {
 });
 
 test('a loaded URL is not fetched again', async () => {
-  const fetch = jest.fn(() => respond({ name: 'about' }));
+  const fetch = vi.fn(() => respond({ name: 'about' }));
   const store = createApiStore(fetch);
   await store.load('/api/about/');
   await act(async () => { render(<Reader url="/api/about/" store={store} />); });
@@ -28,8 +28,8 @@ test('a loaded URL is not fetched again', async () => {
 });
 
 test('a failure carries its status and is retried on the next load', async () => {
-  jest.spyOn(console, 'error').mockImplementation(() => {});
-  const fetch = jest.fn()
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const fetch = vi.fn()
     .mockImplementationOnce(() => respond({ detail: 'Not found.' }, 404))
     .mockImplementationOnce(() => respond({ name: 'post' }));
   const store = createApiStore(fetch);
@@ -43,7 +43,7 @@ test('a failure carries its status and is retried on the next load', async () =>
 
 test('postJSON sends JSON with the CSRF token', async () => {
   document.cookie = 'csrftoken=abc123';
-  const fetch = jest.fn(() => respond({ ok: true }, 201));
+  const fetch = vi.fn(() => respond({ ok: true }, 201));
   await expect(postJSON('/api/contact/', { name: 'Seed' }, fetch)).resolves.toEqual({ ok: true });
   expect(fetch).toHaveBeenCalledWith('/api/contact/', {
     method: 'POST',

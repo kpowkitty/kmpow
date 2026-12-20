@@ -37,8 +37,8 @@ describe('GalaxyLinks', () => {
   });
 
   test('focusing a link reports its post, and so does leaving it', () => {
-    const onFocusPost = jest.fn();
-    const onBlurPost = jest.fn();
+    const onFocusPost = vi.fn();
+    const onBlurPost = vi.fn();
     renderLinks({ onFocusPost, onBlurPost });
     const link = screen.getByRole('link', { name: 'Jails Part Two' });
     fireEvent.focus(link);
@@ -51,8 +51,8 @@ describe('GalaxyLinks', () => {
 describe('Galaxy without WebGL', () => {
   const renderWithoutWebGL = async () => {
     mockApi();
-    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await act(async () => { renderAt(<Galaxy />); });
     await settle();
     return error;

@@ -94,12 +94,15 @@ describe('attachInput', () => {
   const types = () => queue.drain().map((a) => a.type);
 
   beforeEach(() => {
-    element = document.createElement('div');
+    element = document.body.appendChild(document.createElement('div')); // on the page, like the real canvas
     win = new EventTarget();
     queue = createInputQueue(() => 0);
     detach = attachInput(element, queue, win);
   });
-  afterEach(() => detach());
+  afterEach(() => {
+    detach();
+    element.remove();
+  });
 
   test('a drag queues start, moves with positions, and end', () => {
     pointer('pointerdown', 1, 10, 20);

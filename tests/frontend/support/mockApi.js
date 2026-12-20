@@ -24,7 +24,7 @@ const respond = (body, status = 200) => ({
 
 // overrides: { '/api/blogs/': { status: 500, body: {...} } }
 export function mockApi(overrides = {}) {
-  global.fetch = jest.fn(async (url) => {
+  global.fetch = vi.fn(async (url) => {
     const override = overrides[pathnameOf(url)];
     if (override) return respond(override.body, override.status);
     if (!fs.existsSync(snapshotPath(url))) return respond({ detail: 'Not found.' }, 404);
