@@ -21,9 +21,11 @@ def run_config(name, extra):
     failed = []
     try:
         compose(TEST_PROJECT, 'build', *sorted({s.service for s in config.suites}))
-        start_db(TEST_PROJECT, 'db')
+        if any(suite.needs_db for suite in config.suites):
+            start_db(TEST_PROJECT, 'db')
         for suite in config.suites:
-            code = compose(TEST_PROJECT, 'run', '--rm', suite.service, *suite.args, *extra, check=False)
+            deps = () if suite.needs_db else ('--no-deps',)
+            code = compose(TEST_PROJECT, 'run', '--rm', *deps, suite.service, *suite.args, *extra, check=False)
             if code != 0:
                 failed.append(f"{suite.service} {' '.join(suite.args)}".strip())
     finally:

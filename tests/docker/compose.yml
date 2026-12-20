@@ -48,12 +48,21 @@ services:
     volumes:
       - ../seed/api:/repo/tests/seed/api
 
-  frontend:
+  frontend: &frontend
     build:
       context: ../..
       dockerfile: tests/docker/frontend.Dockerfile
       args:
         NODE_VERSION: ${NODE_VERSION:-24}
+
+  # Same image, so lint and the production build check exactly what the tests ran against.
+  frontend-lint:
+    <<: *frontend
+    entrypoint: ["node_modules/.bin/eslint", "."]
+
+  frontend-build:
+    <<: *frontend
+    entrypoint: ["node_modules/.bin/vite", "build"]
 
   # Persistent dev database for seed data. Only started with the "dev" profile.
   devdb:

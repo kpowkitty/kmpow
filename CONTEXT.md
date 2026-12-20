@@ -15,7 +15,7 @@ Read this first in a new session; it captures the state and decisions so far.
 - Everything must be **composable, configurable and idempotent**.
 - **DO NOT change any visual styling.** Every color, size, shadow and animation stays identical; styling will be discussed separately later. Exception: the galaxy is being redrawn in WebGL, so there it must *look* the same, checked side by side against the old DOM version.
 - Keep comments minimal. The user trimmed docstrings and comments, so match the sparse style.
-- Do the work in parts, in this order: **1. tests → 2. grid → 3. backend → 4. stars (WebGL) → 5. routes (done) → 6. Vite (done) → camera memory (done) → 7. cleanup → styling** (backend and stars were swapped on 2026-11-06). Pause after each part so the user can run it.
+- Do the work in parts, in this order: **1. tests → 2. grid → 3. backend → 4. stars (WebGL) → 5. routes (done) → 6. Vite (done) → camera memory (done) → 7. cleanup (done) → styling** (backend and stars were swapped on 2026-11-06). Pause after each part so the user can run it.
 - **Fix the root cause; never monkey patch** downstream (for example, the frontend never re-sorts API data; the backend owns ordering).
 
 ## Decisions already made (don't re-ask)
@@ -112,19 +112,9 @@ tests/
 
 ### Bugs found (documented, not fixed)
 - **Open question:** contact messages have no subject. Django saves the missing `subject` as `''` (not a bug), and `ContactPage.js` never sends one. Decide whether a subject is wanted.
-- **Contact fields don't clear after a send:** the `TextField`s are uncontrolled (no `value`), so `setFormData` resets state but the typed text stays on screen.
-- **AboutPage crashes if `/api/about/` fails:** it reads `aboutContent.title` while `aboutContent` is `null`.
-- **Galaxy (FIXED 2026-11-16, then deleted):** `Stars.js` crashed on a blog with `position: null`. Both are gone with the Part 4 swap.
-- **Prop mismatch:** `LoadingStars` passes `starCount`, but `TwinklyStars` expects `count`.
+- **Code blocks fenced as ```` ```C ```` (capital C) are never highlighted:** Prism only knows `c`. Pre-existing (the full Prism build behaved the same); fix in the post content, not the code (`gsoc-writeup` has one).
 - **`order` field (FIXED: backend 2026-11-06, frontend in Part 5):** the API returns posts ordered by `category, order, slug`, and `BlogAccessories` uses `neighbors()` with no client sort. Rule: the backend owns ordering, and the frontend never re-sorts.
 - **Resume ties (FIXED 2026-11-16):** see the backend section.
-- **Lint findings (`yarn lint`, as of Part 6):** 22 errors, 1 warning (`src/galaxy` and `tests/` are clean):
-  - unused `React`/`useEffect`/`EmailIcon` imports (About, Contact, LoadingStars, Resume);
-  - BlogPage's Markdown overrides destructure `node` only to drop it;
-  - `TwinklyStars` calls `Math.random()` during render, and lists an unneeded `pageKey` dependency.
-  - FIXED (2026-12-19): `Galaxy.jsx`'s two React Compiler findings (see the Galaxy notes: `useEffectEvent`, `FallbackBoundary`).
-
-  Fix in Part 7, then add lint and `yarn build` to CI.
 - **Unordered API:** the About list API sorts by `-updated_at` only (ties unordered). The blog list is fixed (see `order` above).
 
 ## Remaining plan (parts 2+)
@@ -231,7 +221,7 @@ tests/
     - Node 24 on FreeBSD (`www/node24`) for builds.
     - Check once with `curl -I` on a prod `/api/` URL: an ETag (Nginx gzip makes it `W/"…"`, which Django still matches) and `Cache-Control: no-cache`; a repeat with `If-None-Match` gives 304.
   - To verify on the Mac: `python3 tests/run.py ci` (the `start_db` change under Docker Desktop).
-- **Part 6 (Vite) is done** (decided 2026-12-19: CRA is deprecated; move before cleanup so lint fixes target the new setup). Then the camera memory (done, see Part 4 ideas). NEXT: Part 7 = cleanup / dedupe (below), then styling.
+- **Part 6 (Vite) is done** (decided 2026-12-19: CRA is deprecated; move before cleanup so lint fixes target the new setup). Then the camera memory (done, see Part 4 ideas), then Part 7 (done, below). NEXT: styling.
   - **Vite 8** (Rolldown) + `@vitejs/plugin-react` replace `react-scripts`. `index.html` lives at the repo root and loads `/src/index.jsx`.
   - **`vite.config.js` is the one config** for dev, build and tests:
     - dev server on port 3000 (`strictPort`), proxying `/api` to `tests/dev.py`'s Django on :8000;
@@ -246,7 +236,7 @@ tests/
     - `react-refresh` for `src/` only;
     - Vitest globals for tests, Node globals for configs and scripts.
     - ESLint 10 counts JSX use itself (checked), so there's no `varsIgnorePattern` exception: unused component imports are reported.
-    - The ignore list is `.gitignore` itself (`includeIgnoreFile` from `@eslint/compat`), so lint skips Django's collected `backend/static/` and anything else git ignores. It isn't in CI until Part 7 fixes the findings.
+    - The ignore list is `.gitignore` itself (`includeIgnoreFile` from `@eslint/compat`), so lint skips Django's collected `backend/static/` and anything else git ignores. Clean since Part 7, and in CI (`run.py lint`).
   - **Yarn 4.19** replaces Yarn 1 (which calls Node's deprecated `url.parse()`; Node 24 warned on every command, and Yarn 1 won't be fixed).
     - The release is committed (`.yarn/releases/yarn-4.19.0.cjs`, `yarnPath` in `.yarnrc.yml`), so any machine's `yarn` (even Yarn 1) hands off to the same version, with no Corepack. Node 25 no longer bundles Corepack.
     - `nodeLinker: node-modules`; `yarn.lock` is in the Yarn 4 format; the Dockerfile uses `yarn install --immutable`.
@@ -355,26 +345,26 @@ tests/
 - Update the seed data and snapshots to match.
 - DONE **Resume ties** (see above).
 
-**Part 7: cleanup / dedupe (logic only, styles identical except the shells below):**
-- `src/theme/tokens.js` (verbatim colors) and one twinkle `@keyframes` (today it's in `TwinklyStars`, `ResumePage` and `ContactPage`; only `TwinklyStars`'s is needed).
-- DONE (Part 5) `src/lib/api.js` (store + `useResource` + `postJSON`).
-- `components/GlassPage.jsx`: Blog and 404 use it. **Decided (user, 2026-12-19): unify now.** About, Resume and Contact move onto it and take the blog page's position. That's a visible shift: About and Contact are 12vh higher today; Resume is 8vh and has no outer side padding. Also a shared Markdown component, which fixes BlogPage's `node` lint errors.
-- Dedupe inside pages: Contact's repeated `TextField` and social-button `sx`; Resume's card style, "No … added yet" text and Markdown box.
-- DONE (Part 5) `FadeAppBar`: nav from `NAV_ROUTES` in `routes.js`.
-- `TwinklyStars`: seeded per page and pure (fixes the `react-hooks/purity` errors). `LoadingStars` passes `starCount`, but `TwinklyStars` reads `count`.
-- DONE (Part 5) `BlogAccessories`: `useGalaxy()` + `neighbors`.
-- Fix the two Part 5 bugs (contact fields don't clear, AboutPage null crash), and About's no-op `overflow` effect.
-- Fix every remaining `yarn lint` finding (see Bugs found), then add `lint` and `yarn build` suites to `tests/config.py` / CI.
-- Unused packages: `marked`, `resend` (a server email SDK), `@testing-library/user-event`. Move the `@testing-library/*` packages to devDependencies. Bump `@mui/lab` (7.0.0 wants `@mui/material` ≥ 7.3.3).
-- `input.js`: `setPointerCapture?.(…)` → a plain call (the `?.` only existed for the old jsdom).
-- **Bundle size:** `yarn build` makes one 1.5 MB JS file (496 kB gzip), so the home page downloads Markdown, Prism and Masonry before the galaxy starts. Split by route (`React.lazy` in `routes.jsx`) and switch BlogPage to Prism's light build with only the languages the posts use.
-- Delete the empty `src/AboutPage.css` and BlogAccessories.css's unused classes (`.blog-accessories`, `.scroll-top-button`).
-- DONE Delete `Stars.js`, `ConstellationLines.js`, `src/scripts/`, `src/static/stars.json`, and the `fs`/`readline`/`yarn` deps.
-- Delete `src/Stars.css`: nothing imports it (not even the old `Stars.js`), so it never applied.
-- `public/content/*.md` can go once it's confirmed the DB content matches.
+**Part 7 (cleanup / dedupe) is done (2026-12-20).** Styles identical except where noted.
+- **Removed:** `Stars.css`, `AboutPage.css`, BlogAccessories.css's unused classes; packages `marked`, `resend`, `@testing-library/user-event` (`@testing-library/*` moved to devDependencies; MUI bumped within 7.x, so `@mui/lab`'s peer is met); About's no-op `overflow` effect; unused imports; `input.js`'s `setPointerCapture?.` is a plain call.
+- **`TwinklyStars`:** pure, seeded per page (FNV-1a of `pageKey` into the galaxy's `hash2`/`randomAt`), so a page shows the same stars on every visit. The one `@keyframes twinkle` is in `TwinklyStars.css`. `LoadingStars` renders it with the right prop (was `starCount`).
+- **`src/theme/tokens.js`:** `COLOR` (the existing colors verbatim). New code uses it; leftover literals can move as they're touched.
+- **One page shell, `components/GlassPage.jsx`** (decided by the user 2026-12-19: unify): Blog, About, Resume, Contact and 404 all use it. `title` (+ `intro`) heads the panel with a divider. **Top-aligned** at `12vh` below the top bar (user, 2026-12-20: every panel starts at the same height). It no longer sets the blog font; BlogPage's container does.
+- **`components/Card.jsx`:** `Card` (the purple-wash box; `component={Paper}` for skill boxes) and `Note` (grey italic line for empty/error states).
+- **BlogPage:** Markdown styles are `sx` selectors on the container (`MARKDOWN`), and `components` only overrides `code`.
+- **Link color leak (pre-existing):** BlogPage.css's `a { color: #7E00E6 !important }` applied site-wide and overrode the Contact icons' colors. Scoped to `.blog-container a`; the other links it had been coloring (Resume Markdown links, 404 link, `GalaxyLinks`) set `COLOR.link` so they look the same.
+- **Contact:** controlled fields (clear after a send; a failed send keeps them); fields, alerts and social buttons from lists. Send button restyled at the user's request (2026-12-20): white outline, purple + `scale(1.05)` on hover.
+- **About / Resume errors:** About shows a `Note` instead of crashing on a failed request or empty table; Resume says it couldn't load instead of "No … added yet".
+- **Bundle (user chose lazy languages, 2026-12-20):**
+  - About, Resume, Contact and Blog are `React.lazy` in `src/lazyPages.js` (its own file: `react-refresh` requires a components-only module); `App` wraps the page in `Suspense` with `LoadingStars`. Galaxy and NotFound stay in the main bundle.
+  - The highlighter is `PrismAsyncLight`: each language is its own chunk, fetched on first use, so any language works with no list to keep.
+  - Main bundle 1,541 → 452 kB (508 → 146 kB gzip); blog page 312 kB (91 kB gzip); no chunk-size warning.
+  - `routes.test.jsx` imports BlogPage in `beforeAll`, so its 1 s `findBy` wait doesn't include the first (cold) transform.
+- **Lint and build are test suites:** `python3 tests/run.py lint` / `build` (compose services `frontend-lint` / `frontend-build` reuse the frontend image), both in `CI_CONFIGS`.
+- **Postgres only when needed (user, 2026-12-20):** `Suite.needs_db` (backend, integration, snapshots). `run.py` starts and waits for the db only if a suite in the config needs it; other suites run with `compose run --no-deps`, so `backend-unit`, `frontend`, `lint` and `build` never start it.
+- Left over: `public/content/*.md` can go once it's confirmed the DB content matches.
 
 ## Verification
-- `python3 tests/run.py ci` is green.
-- `yarn lint` (Part 7 onward: clean) and `yarn build`.
+- `python3 tests/run.py ci` is green (backend, frontend, lint and build).
 - `python3 tests/seed_dev.py` run twice: the second run changes nothing.
 - Manual check: resizing doesn't reshuffle stars, and panning wraps endlessly with lines staying attached across the seam. Center-of-screen styling should be identical to before.

@@ -12,11 +12,13 @@ COPY package.json yarn.lock .yarnrc.yml ./
 COPY .yarn/releases .yarn/releases
 RUN yarn install --immutable
 
-COPY vite.config.js index.html ./
+# eslint.config.js reads its ignore list from .gitignore.
+COPY vite.config.js eslint.config.js .gitignore index.html ./
 COPY scripts scripts
 COPY src src
 COPY public public
 COPY tests tests
 
 # vite.config.js's shader plugin generates the shader JS when Vitest starts. Arguments come from the selected config.
+# compose.yml's frontend-lint and frontend-build reuse this image with their own entrypoint.
 ENTRYPOINT ["node_modules/.bin/vitest", "run"]

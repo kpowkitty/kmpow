@@ -27,7 +27,8 @@ Everything runs in Docker; you only need Docker and Python 3 on the host.
 ```sh
 python3 tests/run.py --list            # available configs (defined in tests/config.py)
 python3 tests/run.py ci                # what pull requests run
-python3 tests/run.py backend -- -k blog   # extra args go to pytest/vitest (single-suite configs)
+python3 tests/run.py lint              # ESLint; `build` runs the production build (both are in `ci`)
+python3 tests/run.py backend -- -k blog   # extra args go to pytest/vitest/eslint (single-suite configs)
 python3 tests/run.py update-snapshots  # after changing seed data or serializers; commit tests/seed/api/
 python3 tests/seed_dev.py [component]  # load seed data into a persistent local dev Postgres
 python3 tests/dev.py                   # local backend for `yarn start`: dev Postgres + seed + Django on :8000
