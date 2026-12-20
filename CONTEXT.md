@@ -245,7 +245,8 @@ tests/
   - Removed: `react-scripts`, `web-vitals`, `reportWebVitals.js`, `setupTests.js`, Jest and its packages, `tests/frontend/jest.config.js`, the `prebuild`/`eject` scripts, and package.json's `proxy`, `eslintConfig` and `browserslist`. `package.json` is `"type": "module"`.
   - **Deploy notes (user, on the server):**
     - Built assets are now `build/assets/…` (CRA used `build/static/js|css/…`). Move any Nginx rule for `/static/` (cache headers, for example) to `/assets/`. `index.html` must stay uncached (it names the hashed asset files).
-    - The favicon is `/static/images/stars/crescent.png`, which isn't in the repo; it's served from the server. Keep that path working.
+    - The favicon is `/static/images/stars/crescent.png`, from `public/static/` (Vite copies `public/` into `build/`), so Nginx's `root` serves it with no rule of its own.
+    - Prod Nginx (seen 2026-12-20): `/api/` and `/admin/` already proxy to gunicorn's unix socket, and `location /` already falls back to `index.html`. To change: delete `/contact/submit_contact_form/` and the unused `/frontend-static/`; add `/assets/` (`immutable`, 1 year) and `Cache-Control: no-cache` on `location /`. The two port-80 blocks overlap (IPv4 conflict warning; only the second listens on `[::]:80`); tidy later.
     - Vite 8 builds with native Rolldown binaries: run `yarn build` once on FreeBSD (Node 24) before relying on it, or build elsewhere and copy `build/`.
 - **Galaxy (WebGL), which replaced `Stars.js`:**
   - `useGalaxyControls` feeds `camera.js`.

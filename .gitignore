@@ -42,7 +42,5 @@ backend/static/*
 __pycache__/*
 *.py[cod]
 
-deploy.sh
-
 public/content/priv
 package-lock.json
