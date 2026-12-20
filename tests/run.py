@@ -10,7 +10,7 @@ import argparse
 import sys
 
 from config import CONFIGS
-from dockerctl import TEST_PROJECT, compose
+from dockerctl import TEST_PROJECT, compose, start_db
 
 
 def run_config(name, extra):
@@ -21,12 +21,16 @@ def run_config(name, extra):
     failed = []
     try:
         compose(TEST_PROJECT, 'build', *sorted({s.service for s in config.suites}))
+        start_db(TEST_PROJECT, 'db')
         for suite in config.suites:
             code = compose(TEST_PROJECT, 'run', '--rm', suite.service, *suite.args, *extra, check=False)
             if code != 0:
                 failed.append(f"{suite.service} {' '.join(suite.args)}".strip())
     finally:
-        compose(TEST_PROJECT, 'down', '--volumes', '--remove-orphans', check=False)
+        # Quiet: podman-compose reports every already-removed `run --rm` container as an error.
+        code = compose(TEST_PROJECT, 'down', '--volumes', '--remove-orphans', check=False, quiet=True)
+        if code != 0:
+            print(f'cleanup: compose down exited {code}', file=sys.stderr)
 
     for suite in failed:
         print(f'FAILED: {suite}', file=sys.stderr)

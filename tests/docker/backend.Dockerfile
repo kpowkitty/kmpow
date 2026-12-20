@@ -1,6 +1,7 @@
 # Backend test image. Built and run by tests/run.py; build context is the repo root.
-ARG PYTHON_VERSION=3.11
-FROM python:${PYTHON_VERSION}-slim
+# PYTHON_VERSION is set in compose.yml only.
+ARG PYTHON_VERSION
+FROM docker.io/library/python:${PYTHON_VERSION}-slim
 
 # psycopg2 (non-binary) compiles against libpq.
 RUN apt-get update \

@@ -1,56 +1,36 @@
-import React from 'react';
-import { BrowserRouter as Router, useLocation } from 'react-router-dom';
+import { BrowserRouter, matchRoutes, useLocation, useRoutes } from 'react-router';
 import FadeAppBar from './FadeAppBar';
 import TwinklyStars from './TwinklyStars';
-import AppRouter from './AppRouter';
+import { ROUTES } from './routes';
+
+const BACKDROP = {
+  position: 'fixed',
+  top: 0, left: 0, width: '100vw', height: '100vh',
+  backgroundColor: 'black',
+  zIndex: 0,
+  pointerEvents: 'none'
+};
 
 function AppContent() {
   const location = useLocation();
-  // The galaxy draws its own background stars.
-  const onGalaxy = location.pathname === '/';
+  const page = useRoutes(ROUTES);
+  const { twinkle } = matchRoutes(ROUTES, location)[0].route; // '*' always matches
 
-  const pageKey = location.pathname;
-
-  // determine number of stars based on route
-  let starCount;
-  switch(location.pathname) {
-    case '/resume':
-    case '/blog':
-      starCount = 300;
-      break;
-    case '/about':
-      starCount = 150;
-      break;
-    case '/contact':
-      starCount = 150;
-      break;
-    default:
-      starCount = 40;
-  }
-  
   return (
     <>
       <FadeAppBar position="top" />
-      <div style={{ 
-        position: 'fixed', 
-        top: 0, left: 0, width: '100vw', height: '100vh', 
-        backgroundColor: 'black', 
-        zIndex: 0, 
-        pointerEvents: 'none' 
-      }} />
-      {!onGalaxy &&<TwinklyStars count={starCount} pageKey={pageKey} />}
-      <AppRouter />
+      <div style={BACKDROP} />
+      {twinkle !== null && <TwinklyStars count={twinkle} pageKey={location.pathname} />}
+      {page}
       <FadeAppBar position="bottom" />
     </>
   );
 }
 
-function App() {
+export default function App() {
   return (
-    <Router>
+    <BrowserRouter>
       <AppContent />
-    </Router>
+    </BrowserRouter>
   );
 }
-
-export default App;

@@ -1,21 +1,11 @@
-import React, { useState, useEffect } from "react";
 import { AppBar, Toolbar, Typography, IconButton, Box } from '@mui/material';
-import HomeIcon from '@mui/icons-material/Home';
-import InfoIcon from '@mui/icons-material/Info';
-import DescriptionIcon from '@mui/icons-material/Description';
-import ContactMailIcon from '@mui/icons-material/ContactMail';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router';
+import { NAV_ROUTES } from './routes';
 import './FadeAppBar.css';
 
 const FadeAppBar = ({ position = "top" }) => {
   const navigate = useNavigate();
   const location = useLocation();
-
-  const handleNavigation = (path) => {
-    navigate(path);
-  };
-
-  const isHomePage = location.pathname === "/";
 
   return (
     <>
@@ -44,49 +34,19 @@ const FadeAppBar = ({ position = "top" }) => {
                 </span>
               </Typography>
               <Box>
-                <IconButton 
-                  color="inherit" 
-                  onClick={() => handleNavigation("/")}
-                  sx={{ 
-                    color: isHomePage ? "#9b3dff" : "#fff",
-                    "&:hover": { color: "#9b3dff" }
-                  }}
-                >
-                  <HomeIcon />
-                </IconButton>
-                
-                <IconButton 
-                  color="inherit"
-                  onClick={() => handleNavigation("/about")}
-                  sx={{ 
-                    color: location.pathname === "/about" ? "#9b3dff" : "#fff",
-                    "&:hover": { color: "#9b3dff" }
-                  }}
-                >
-                  <InfoIcon />
-                </IconButton>
-                
-                <IconButton 
-                  color="inherit"
-                  onClick={() => navigate('/resume')}
-                  sx={{
-                    color: location.pathname === "/resume" ? "#9b3dff" : "#fff",
-                    "&:hover": { color: "#9b3dff" }
-                  }}
-                >
-                  <DescriptionIcon />
-                </IconButton>
-                
-                <IconButton 
-                  color="inherit"
-                  onClick={() => handleNavigation("/contact")}
-                  sx={{ 
-                    color: location.pathname === "/contact" ? "#9b3dff" : "#fff",
-                    "&:hover": { color: "#9b3dff" }
-                  }}
-                >
-                  <ContactMailIcon />
-                </IconButton>
+                {NAV_ROUTES.map(({ path, nav: Icon }) => (
+                  <IconButton
+                    key={path}
+                    color="inherit"
+                    onClick={() => navigate(path)}
+                    sx={{
+                      color: location.pathname === path ? "#9b3dff" : "#fff",
+                      "&:hover": { color: "#9b3dff" }
+                    }}
+                  >
+                    <Icon />
+                  </IconButton>
+                ))}
               </Box>
             </>
           ) : (

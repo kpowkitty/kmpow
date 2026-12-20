@@ -1,16 +1,16 @@
-import { useParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useParams } from 'react-router';
+import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import CssBaseline from '@mui/material/CssBaseline';
-import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
-import Paper from '@mui/material/Paper';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import rehypeRaw from 'rehype-raw';
 import remarkGfm from 'remark-gfm';
 import './BlogPage.css';
 import BlogAccessories from './BlogAccessories.js';
+import GlassPage from './components/GlassPage.js';
+import { useResource } from './lib/api.js';
+import NotFound from './NotFound.js';
 
 // Define custom style for variables
 const customStyle = {
@@ -93,65 +93,13 @@ const CodeBlock = ({ node, inline, className, children, ...props }) => {
 
 export default function BlogPage() {
   const { slug } = useParams();
-  const [content, setContent] = useState('');
-  const [title, setTitle] = useState('');
-
-  useEffect(() => {
-    fetch(`/api/blogs/${slug}/`)
-      .then((res) => {
-        if (!res.ok) throw new Error('Blog not found');
-        return res.json();
-      })
-      .then((data) => {
-        setTitle(data.title);
-        setContent(data.content);
-      })
-      .catch(() => {
-        setTitle('Error');
-        setContent('Error loading blog.');
-      });
-  }, [slug]);
+  const { data, error } = useResource(`/api/blogs/${slug}/`);
+  if (error?.status === 404) return <NotFound />;
+  const content = error ? 'Error loading blog.' : data?.content ?? '';
 
   return (
-    <Box
-      className="blog-content"
-      sx={{
-        position: 'relative',
-        minHeight: '100vh',
-        backgroundColor: 'transparent',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'white',
-        padding: { xs: 2, md: 4 },
-        pb: 10,
-        pt: 10,
-      }}
-    >
-      <BlogAccessories />
-      
-      {/* Main Content */}
-      <Container 
-        maxWidth="md" 
-        sx={{ 
-          position: 'relative', 
-          zIndex: 1,
-          margin: '0 auto',
-          marginTop: '12vh',
-        }}
-      >
-        <Paper
-          elevation={6}
-          sx={{
-            padding: 4,
-            backgroundColor: 'rgba(0,0,0,0.6)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(155, 61, 255, 0.3)',
-            borderRadius: 2,
-          }}
-        >
-          <Container 
+    <GlassPage controls={<BlogAccessories />}>
+          <Container
             className="blog-container"
             disableGutters
             maxWidth={false}
@@ -259,8 +207,6 @@ export default function BlogPage() {
               {content}
             </ReactMarkdown>
           </Container>
-        </Paper>
-      </Container>
-    </Box>
+    </GlassPage>
   );
 }

@@ -1,14 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Box, Typography, Paper, Container, Divider } from '@mui/material';
-import { useLocation } from 'react-router-dom';
-import axios from 'axios';
+import { useLocation } from 'react-router';
 import LoadingStars from './LoadingStars';
+import { useResource } from './lib/api';
 import './AboutPage.css';
 
 const AboutPage = () => {
   const location = useLocation();
-  const [aboutContent, setAboutContent] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading } = useResource('/api/about/');
+  const aboutContent = data?.[0] ?? null; // the latest entry
 
   useEffect(() => {
     if (location.pathname === "/about") {
@@ -18,22 +18,6 @@ const AboutPage = () => {
       document.body.style.overflow = "auto";
     };
   }, [location]);
-
-  useEffect(() => {
-    const fetchAbout = async () => {
-      try {
-        const response = await axios.get('/api/about/');
-        if (response.data && response.data.length > 0) {
-          setAboutContent(response.data[0]); // pick the first (latest) entry
-        }
-      } catch (error) {
-        console.error("Failed to fetch About content:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAbout();
-  }, []);
 
   if (loading) return <LoadingStars message="Loading About Page..." />;
 

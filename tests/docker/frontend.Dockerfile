@@ -1,6 +1,7 @@
 # Frontend test image. Built and run by tests/run.py; build context is the repo root.
-ARG NODE_VERSION=23
-FROM node:${NODE_VERSION}-slim
+# NODE_VERSION is set in compose.yml only.
+ARG NODE_VERSION
+FROM docker.io/library/node:${NODE_VERSION}-slim
 
 WORKDIR /repo
 ENV CI=true

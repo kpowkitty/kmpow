@@ -16,18 +16,14 @@ x-backend-env: &backend-env
   EMAIL_HOST_PASSWORD: unused
 
 x-postgres: &postgres
-  image: postgres:16-alpine
+  image: docker.io/library/postgres:16-alpine
   environment:
     POSTGRES_USER: postgres
     POSTGRES_PASSWORD: postgres
     POSTGRES_DB: kmpow
     # Alpine's libc sorts every locale in byte order; ICU sorts text like a real (prod) locale, on any OS.
     POSTGRES_INITDB_ARGS: "--locale-provider=icu --icu-locale=en-US"
-  healthcheck:
-    test: ["CMD-SHELL", "pg_isready -U postgres -d kmpow"]
-    interval: 2s
-    timeout: 3s
-    retries: 15
+  # No healthcheck: Podman runs them only under systemd. tests/dockerctl.py start_db() waits for Postgres instead.
 
 services:
   # Ephemeral: data lives in RAM and vanishes with the container.
@@ -43,9 +39,7 @@ services:
       args:
         PYTHON_VERSION: ${PYTHON_VERSION:-3.11}
     environment: *backend-env
-    depends_on:
-      db:
-        condition: service_healthy
+    depends_on: [db]
 
   # Backend with write access to tests/seed/api only, for regenerating snapshots.
   snapshots:
@@ -59,7 +53,7 @@ services:
       context: ../..
       dockerfile: tests/docker/frontend.Dockerfile
       args:
-        NODE_VERSION: ${NODE_VERSION:-23}
+        NODE_VERSION: ${NODE_VERSION:-24}
 
   # Persistent dev database for seed data. Only started with the "dev" profile.
   devdb:
@@ -79,9 +73,7 @@ services:
     environment:
       <<: *backend-env
       DB_HOST: devdb
-    depends_on:
-      devdb:
-        condition: service_healthy
+    depends_on: [devdb]
     volumes:
       - ../../backend:/repo/backend
     working_dir: /repo/backend

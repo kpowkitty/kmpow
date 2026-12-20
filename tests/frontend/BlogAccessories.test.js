@@ -42,7 +42,11 @@ test('back from the first star goes home', async () => {
 });
 
 test.each(['jails-part-three', 'storybook'])('%s has no next arrow', async (slug) => {
-  const fetch = await renderPost(slug);
-  expect(fetch).toHaveBeenCalledTimes(2);
+  await renderPost(slug);
   expect(screen.queryByTestId('ArrowForwardIosIcon')).not.toBeInTheDocument();
+});
+
+test('the arrows come from the shared galaxy: one request, no post or list fetch', async () => {
+  const fetch = await renderPost('jails-part-two');
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/galaxy/']);
 });

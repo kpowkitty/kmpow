@@ -13,7 +13,7 @@ const ESM_PACKAGES = [
   'is-alphabetical', 'is-alphanumerical', 'is-decimal', 'is-hexadecimal', 'property-information',
   'space-separated-tokens', 'comma-separated-tokens', 'html-url-attributes', 'estree-util-.*',
   'ccount', 'markdown-table', 'longest-streak', 'zwitch', 'trim-lines', 'stringify-entities',
-  'html-void-elements', 'web-namespaces', 'escape-string-regexp',
+  'html-void-elements', 'web-namespaces', 'escape-string-regexp', 'react-syntax-highlighter', 'hastscript',
 ];
 
 module.exports = {

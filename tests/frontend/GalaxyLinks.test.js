@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import Galaxy from '../../src/galaxy/Galaxy';
 import GalaxyLinks from '../../src/galaxy/GalaxyLinks';
 import { buildConstellations } from '../../src/galaxy/constellations';

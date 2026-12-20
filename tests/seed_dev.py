@@ -8,12 +8,12 @@ Start the persistent dev database and load seed data into it.
 import os
 import sys
 
-from dockerctl import DEV_PROJECT, compose
+from dockerctl import DEV_PROJECT, compose, start_db
 
 
 def main():
     components = sys.argv[1:]
-    compose(DEV_PROJECT, '--profile', 'dev', 'up', '--detach', '--wait', 'devdb')
+    start_db(DEV_PROJECT, 'devdb', '--profile', 'dev')
     compose(DEV_PROJECT, 'build', 'backend')
     code = compose(
         DEV_PROJECT, 'run', '--rm', '--no-deps', '--env', 'DB_HOST=devdb',

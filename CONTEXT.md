@@ -3,7 +3,7 @@
 Read this first in a new session; it captures the state and decisions so far.
 
 ## Project
-- Personal site **kmpow.com**: React (CRA, MUI 7, react-router 6) frontend in `src/`, Django + DRF backend in `backend/` (apps: `blog`, `about`, `resume`, `contact`). Postgres in production, hosted on FreeBSD + Nginx.
+- Personal site **kmpow.com**: React (CRA, MUI 7, React Router 7) frontend in `src/`, Django + DRF backend in `backend/` (apps: `blog`, `about`, `resume`, `contact`). Postgres in production, hosted on FreeBSD + Nginx.
 - Work happens on branch **`refresh`** (not `main`).
 - Goal of the refresh:
   1. Rebuild the home "galaxy" splash, where blog posts are stars and posts in the same category form constellations, as a deterministic grid.
@@ -15,7 +15,7 @@ Read this first in a new session; it captures the state and decisions so far.
 - Everything must be **composable, configurable and idempotent**.
 - **DO NOT change any visual styling.** Every color, size, shadow and animation stays identical; styling will be discussed separately later. Exception: the galaxy is being redrawn in WebGL, so there it must *look* the same, checked side by side against the old DOM version.
 - Keep comments minimal. The user trimmed docstrings and comments, so match the sparse style.
-- Do the work in parts, in this order: **1. tests → 2. grid → 3. backend → 4. stars (WebGL) → 5. routes → …** (backend and stars were swapped on 2026-11-06). Pause after each part so the user can run it.
+- Do the work in parts, in this order: **1. tests → 2. grid → 3. backend → 4. stars (WebGL) → 5. routes (done) → …** (backend and stars were swapped on 2026-11-06). Pause after each part so the user can run it.
 - **Fix the root cause; never monkey patch** downstream (for example, the frontend never re-sorts API data; the backend owns ordering).
 
 ## Decisions already made (don't re-ask)
@@ -52,7 +52,9 @@ Read this first in a new session; it captures the state and decisions so far.
 `python3 tests/run.py ci` is green: backend 30/30, frontend 10/10.
 
 Environment, pinned to match prod (FreeBSD server):
-- Python 3.11 and Node 23 are the Docker image defaults.
+- Python 3.11 and Node 24 LTS (since Part 5; Jest 30 needs it). **`tests/docker/compose.yml` is the only place versions are set**; the Dockerfiles take them as plain `ARG`s.
+- Image names are fully qualified (`docker.io/library/...`): Podman can't prompt for short names without a TTY.
+- **No compose healthchecks:** Podman runs them only under systemd (the user's PC uses OpenRC). `dockerctl.start_db()` starts the database and polls `pg_isready -h 127.0.0.1` through `compose exec` instead. It works with both Docker Desktop (Mac) and rootless Podman + podman-compose (PC). `run.py`'s `compose down` is quiet because podman-compose reports every already-removed `run --rm` container as an error.
 - `backend/.requirements.txt` is pinned from prod's `pip freeze` (Django 5.1.7, DRF 3.16.0, psycopg2 2.9.10, …).
 - **yarn is the only package manager.** `package-lock.json` is gitignored and deleted. Use `yarn add`, never `npm install`, or `yarn.lock` drifts and the frontend image build fails.
 
@@ -90,8 +92,8 @@ tests/
   requirements.txt # pytest==8.3.3, pytest-django==4.9.0
   docker/compose.yml           # db (tmpfs postgres:16), backend, snapshots (backend + rw mount of tests/seed/api),
                                # frontend, devdb (profile dev, named volume). Fake env via YAML anchor.
-  docker/backend.Dockerfile    # python:${PYTHON_VERSION:-3.11}-slim (+gcc libc6-dev libpq-dev), ENTRYPOINT pytest, WORKDIR /repo/tests
-  docker/frontend.Dockerfile   # node:${NODE_VERSION:-23}-slim, yarn --frozen-lockfile, ENTRYPOINT node jest.js --config tests/frontend/jest.config.js
+  docker/backend.Dockerfile    # python:${PYTHON_VERSION}-slim (+gcc libc6-dev libpq-dev), ENTRYPOINT pytest, WORKDIR /repo/tests
+  docker/frontend.Dockerfile   # node:${NODE_VERSION}-slim, yarn --frozen-lockfile, ENTRYPOINT node node_modules/jest/bin/jest.js --config tests/frontend/jest.config.js
   seed/data/{blogs,about,resume}.json  # edge cases: unicode, long title, empty description,
                                        # lone category, 3-post constellation, pluralization, uncategorized tag...
   seed/loader.py      # LOADERS registry; idempotent upserts on natural keys; @transaction.atomic load(*components)
@@ -110,12 +112,11 @@ tests/
 
 ### Bugs found (documented, not fixed)
 - **Open question:** contact messages have no subject. Django saves the missing `subject` as `''` (not a bug), and `ContactPage.js` never sends one. Decide whether a subject is wanted.
-- **React Router v7 future-flag warnings in tests:** enable `v7_startTransition` and `v7_relativeSplatPath` in the app router and `tests/frontend/support/render.js` together, in the routes part.
-- **Stray props:** `BlogAccessories.js` passes `disableGutters`/`maxWidth` to a `Box` (they're `Container` props), so React warns about an unknown DOM attribute. Check `BlogPage.js:156` too.
-- **Contact page:** status typo `"succes"` and a hardcoded `https://kmpow.com` POST URL in `src/ContactPage.js`.
+- **Contact fields don't clear after a send:** the `TextField`s are uncontrolled (no `value`), so `setFormData` resets state but the typed text stays on screen.
+- **AboutPage crashes if `/api/about/` fails:** it reads `aboutContent.title` while `aboutContent` is `null`.
 - **Galaxy (FIXED 2026-11-16, then deleted):** `Stars.js` crashed on a blog with `position: null`. Both are gone with the Part 4 swap.
 - **Prop mismatch:** `LoadingStars` passes `starCount`, but `TwinklyStars` expects `count`.
-- **`order` field (backend FIXED 2026-11-06):** `Blog.order` now exists and the API returns posts ordered by `category, order, slug` (`Meta.ordering`, migration `blog/0002_blog_order`). Remaining: `BlogAccessories` still sorts by `order` client-side (the field isn't in the API). Remove that sort and use the API's order via `constellations.js`/`neighbors()`. Rule: the backend owns ordering, and the frontend never re-sorts.
+- **`order` field (FIXED: backend 2026-11-06, frontend in Part 5):** the API returns posts ordered by `category, order, slug`, and `BlogAccessories` uses `neighbors()` with no client sort. Rule: the backend owns ordering, and the frontend never re-sorts.
 - **Resume ties (FIXED 2026-11-16):** see the backend section.
 - **Lint warnings break CI builds:** `CI=true react-scripts build` fails on existing warnings in BlogAccessories, BlogPage, ContactPage, FadeAppBar, ResumePage and TwinklyStars (unused vars, `==`, empty headings, hook deps). Local `yarn build` (CI unset) compiles with warnings. Fix in cleanup; `src/galaxy/` has none.
 - **Unordered API:** the About list API sorts by `-updated_at` only (ties unordered). The blog list is fixed (see `order` above).
@@ -197,13 +198,28 @@ tests/
     - `/` renders `Galaxy`; `useGalaxyPreview` and `?galaxy=webgl` are gone.
     - Deleted `Stars.js`, `ConstellationLines.js`, `src/scripts/`, `src/static/stars.json`, and the `fs`/`readline`/`yarn` deps (the `yarn` dep was an unused copy; yarn itself is unchanged). `App.js` lost its unused imports.
     - `Blog.position` is removed (`blog/0005_remove_blog_position`), along with it in the list API, admin, seed data and snapshots. A test checks the API no longer sends it. The seed slug `long-title-no-position` was kept.
-  - **Part 4 is done.** NEXT: Part 5 (routes).
+  - **Part 4 is done.**
+- **Part 5 (routes) is done** (decided with the user 2026-11-28: React Router 7, no duplication, fetch once with a pub/sub store, HTTP revalidation, contact under `/api/`, a 404 page). NEXT: not decided yet; proposed Part 6 = cleanup / dedupe (below), then styling.
+  - **React Router 7:** the `react-router` package (`react-router-dom` removed); the old future flags are now defaults. Jest moved to 30 (Jest 27 from react-scripts can't resolve package `exports`), so Node 24. `setup.js` polyfills `TextEncoder`/`TextDecoder` for jsdom.
+  - **One route table, `src/routes.js`:** `ROUTES` entries `{ path, element, nav?, twinkle }`; `NAV_ROUTES` = the ones with a nav icon. `App.js` renders them with `useRoutes` and reads the TwinklyStars count from `matchRoutes` (`null` on `/`). `FadeAppBar` maps `NAV_ROUTES`. `AppRouter.js` is deleted. Add a page = add one entry.
+  - **404:** `*` → `src/NotFound.js`; `BlogPage` also shows it when `/api/blogs/<slug>/` returns 404. Nginx still answers 200 (the app decides).
+  - **`components/GlassPage.js`:** the Box → Container → Paper shell from `BlogPage`, used by `BlogPage` and `NotFound`. It sets `boxSizing: 'border-box'` (approved fix): `width: 100%` plus padding overflowed by 32/64px, so the panel sat off center.
+  - **Data store, `src/lib/api.js`:** `createApiStore()` keyed by URL. `load()` dedupes in-flight requests and caches success for the page load; failures aren't cached (retry works) and are `ApiError` with `status`. `useResource(url)` subscribes via `useSyncExternalStore`, so every component reading a URL shares one request and one result. `postJSON` sends the `csrftoken` cookie as `X-CSRFToken`. axios is removed.
+  - **`galaxy/useGalaxy.js`:** `/api/galaxy/` + `buildConstellations`, memoized per response object (WeakMap). `Galaxy` and `BlogAccessories` (`neighbors.get(slug)`) share it, so a post page makes one galaxy request and the blog page one detail request.
+  - **`Galaxy.js` renderer effect is `useLayoutEffect`:** a transition navigation (star click) ran the passive cleanup after the canvas was gone ("layer.current is null").
+  - **Freshness = HTTP revalidation:** `ConditionalGetMiddleware` + `kmpow/middleware.revalidate` (`Cache-Control: no-cache` unless a view set its own). Browsers revalidate every request; unchanged responses are empty 304s, so a refresh after a deploy only downloads what changed. Tests: `test_revalidation.py`.
+  - **Contact is `POST /api/contact/`** (relative URL; local dev no longer posts to prod). The `"succes"` typo is fixed, so the success alert shows. Removed an empty full-page `Box` (`zIndex: 2`, above the form's `1`) that swallowed every click, so the fields couldn't be focused (pre-existing). jsdom tests can't catch overlap like this (`fireEvent` skips hit-testing); only a real-browser test would.
+  - **Deploy notes (user, on the server):**
+    - Nginx: `/api/` and `/admin/` → Django, everything else → `index.html`. Remove any `/contact/` proxy block in the same deploy.
+    - Node 24 on FreeBSD (`www/node24`) for builds.
+    - Check once with `curl -I` on a prod `/api/` URL: an ETag (Nginx gzip makes it `W/"…"`, which Django still matches) and `Cache-Control: no-cache`; a repeat with `If-None-Match` gives 304.
+  - To verify on the Mac: `python3 tests/run.py ci` (the `start_db` change under Docker Desktop).
 - **Galaxy (WebGL), which replaced `Stars.js`:**
   - `useGalaxyControls` feeds `camera.js`.
   - `Galaxy.js` mounts the canvas, the tooltip overlay and the hidden link list.
   - The renderer owns shaders, buffers and the rAF loop. Per frame, JS only updates uniforms (camera, time, hover); React never re-renders.
   - Data is fetched once, and a resize only resizes the canvas.
-  - **Fetch the blog list once for the whole app** (a small shared store or React context) and build `buildConstellations` from it once. Today `BlogAccessories` refetches every post on each post page just to find next/back. The galaxy, the lines and the arrows all read the same object. `BlogAccessories` switches to `neighbors` and drops its own sort.
+  - DONE (Part 5) **Fetch the blog list once for the whole app:** `useGalaxy()` over the `api.js` store; the galaxy, the lines and the arrows read the same object.
   - **WebGL library: twgl.js** (decided 2026-11-16; `^7.0.0`, MIT, no dependencies). It only removes WebGL2 boilerplate: programs with line-numbered compile errors, buffers/VAOs, instancing, textures and uniforms. Everything else (shaders, camera, hit-testing, frame loop) is ours.
     - Rejected: OGL (no release since 2025-01), regl and PicoGL (unmaintained), three.js / react-three-fiber / Babylon (full engines that would duplicate our camera and grid math and fight React-free frames and hot swapping), PixiJS (sprite model, at odds with the vertex-shader lens), luma.gl (deck.gl-sized API).
     - Fallback if twgl ever goes stale: raw WebGL2.
@@ -298,11 +314,12 @@ tests/
 
 **Cleanup / dedupe (logic only, styles identical):**
 - `src/theme/tokens.js` (verbatim colors) and `src/theme/animations.css` (twinkle/shimmer, defined once).
-- `src/lib/api.js` (`fetchJSON` + `useFetch`).
-- `components/GlassPage.js` (the shared Box→Container→Paper shell for About, Resume, Contact and Blog) and `components/MarkdownView.js`.
-- `FadeAppBar`: build the nav from a `NAV_ITEMS` map.
+- DONE (Part 5) `src/lib/api.js` (store + `useResource` + `postJSON`).
+- `components/GlassPage.js`: exists (Part 5; Blog and 404 use it). Remaining: compare the About, Resume and Contact shells and move them onto it. Also `components/MarkdownView.js`.
+- DONE (Part 5) `FadeAppBar`: nav from `NAV_ROUTES` in `routes.js`.
 - `TwinklyStars`: seeded and idempotent.
-- `BlogAccessories`: use `/api/galaxy/` + `neighbors()`.
+- DONE (Part 5) `BlogAccessories`: `useGalaxy()` + `neighbors`.
+- Fix the two Part 5 bugs (contact fields don't clear, AboutPage null crash) and the lint warnings.
 - DONE Delete `Stars.js`, `ConstellationLines.js`, `src/scripts/`, `src/static/stars.json`, and the `fs`/`readline`/`yarn` deps.
 - Delete `src/Stars.css`: nothing imports it (not even the old `Stars.js`), so it never applied.
 - `public/content/*.md` can go once it's confirmed the DB content matches.

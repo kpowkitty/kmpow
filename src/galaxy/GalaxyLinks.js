@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 // Screen-reader only: reachable by Tab and assistive tech, invisible on screen.
 const HIDDEN = {

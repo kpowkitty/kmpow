@@ -1,12 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Box, Typography, Paper, Container, Divider, Chip, Link } from '@mui/material';
 import { Masonry } from '@mui/lab';
-import { useLocation } from "react-router-dom";
 import ReactMarkdown from 'react-markdown';
 import pluralize from 'pluralize';
 import LoadingStars from './LoadingStars';
-
-const ROOT = process.env.ROOT || '';
+import { useResource } from './lib/api';
 
 const pluralExceptions = {
   'API': 'APIs',
@@ -24,15 +22,6 @@ const displayCategory = (category, count) => {
 
   return pluralExceptions[category] || pluralize(category);
 }
-
-/**
- * Generic fetch helper
- */
-const fetchJSON = async (url) => {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to fetch ${url}`);
-  return res.json();
-};
 
 /**
  * Generic Section component for Resume items
@@ -187,41 +176,17 @@ const SkillCategoryItem = ({ category }) => (
 );
 
 const ResumePage = () => {
-  const location = useLocation();
-  const [workExperience, setWorkExperience] = useState([]);
-  const [projects, setProjects] = useState([]);
-  const [education, setEducation] = useState([]);
-  const [skills, setSkills] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const work = useResource('/api/resume/work-experience/');
+  const projectList = useResource('/api/resume/projects/');
+  const educationList = useResource('/api/resume/education/');
+  const techStack = useResource('/api/tech-stack/');
 
-  useEffect(() => {
-    const fetchAll = async () => {
-      try {
-        const [workData, projectData, eduData, techData] = await Promise.all([
-          fetchJSON(`${ROOT}/api/resume/work-experience/`),
-          fetchJSON(`${ROOT}/api/resume/projects/`),
-          fetchJSON(`${ROOT}/api/resume/education/`),
-          fetchJSON(`${ROOT}/api/tech-stack/`)
-        ]);
+  if ([work, projectList, educationList, techStack].some((r) => r.loading)) return <LoadingStars message="Loading..." />;
 
-        setWorkExperience(workData);
-        setProjects(projectData);
-        setEducation(eduData);
-
-        // Map consolidated tech stack to UI-friendly format
-        setSkills(techData.map(cat => ({ category: cat.category, tags: cat.tags })));
-
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchAll();
-  }, []);
-
-  if (loading) return <LoadingStars message="Loading..." />;
+  const workExperience = work.data ?? [];
+  const projects = projectList.data ?? [];
+  const education = educationList.data ?? [];
+  const skills = (techStack.data ?? []).map(cat => ({ category: cat.category, tags: cat.tags }));
 
   return (
     <Box sx={{ position: 'relative', minHeight: '100vh', backgroundColor: 'transparent', color: 'white', pb: 10, pt: 10 }}>

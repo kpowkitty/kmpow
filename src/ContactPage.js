@@ -4,7 +4,7 @@ import GitHubIcon from '@mui/icons-material/GitHub';
 import LinkedInIcon from '@mui/icons-material/LinkedIn';
 import EmailIcon from '@mui/icons-material/Email';
 import SendIcon from '@mui/icons-material/Send';
-import axios from "axios";
+import { postJSON } from './lib/api';
 
 
 function ContactPage() {
@@ -25,26 +25,8 @@ function ContactPage() {
 
     try {
       setFormStatus("submitting");
-    
-      // Get CSRF token from cookie
-      function getCookie(name) {
-        const value = `; ${document.cookie}`;
-        const parts = value.split(`; ${name}=`);
-        if (parts.length === 2) return parts.pop().split(';').shift();
-      }
-      const csrftoken = getCookie('csrftoken');
-    
-      await axios.post(
-        "https://kmpow.com/contact/submit_contact_form/",
-        formData,
-        {
-          headers: {
-            'X-CSRFToken': csrftoken,
-            'Content-Type': 'application/json',
-          },
-        }
-      );
-      setFormStatus("succes");
+      await postJSON('/api/contact/', formData);
+      setFormStatus("success");
       setFormData({ name: "", email: "", message: "" });
     } catch (error) {
       setFormStatus("error");
@@ -68,20 +50,6 @@ function ContactPage() {
         pt: 10, // Add padding at top to account for app bar
       }}
     >
-
-      {/* Star-like particles in background */}
-      <Box
-        sx={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          overflow: 'hidden',
-          zIndex: 2,
-        }}
-      >
-      </Box>
 
       {/* Main Content */}
       <Container maxWidth="md" sx={{ position: 'relative', zIndex: 1 }}>

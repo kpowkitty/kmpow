@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import { initialCamera } from './camera';
 import { BLOG_STAR, lensInvRadius } from './config';
-import { buildConstellations } from './constellations';
 import GalaxyLinks from './GalaxyLinks';
 import { cellCenter } from './grid';
 import { createHoverStates } from './hover';
@@ -12,6 +11,7 @@ import { galaxyCells, galaxyWorld, originCamera, starCenters } from './instances
 import { interact, tooltipAnchor } from './interaction';
 import { projectStars } from './pick';
 import { createRenderer } from './renderer';
+import { useGalaxy } from './useGalaxy';
 
 // touch-action: none lets touch drags pan the galaxy instead of scrolling the page (not needed for the fallback list).
 const LAYER = { position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 1 };
@@ -33,10 +33,9 @@ export default function Galaxy() {
   const navigateTo = useNavigate();
   const navigate = useRef(navigateTo);
   navigate.current = navigateTo; // the frame loop always uses the latest without re-running the effect
-  const [galaxy, setGalaxy] = useState(null);
+  const { galaxy, constellations } = useGalaxy();
   const [label, setLabel] = useState(null); // { title, left, top } of the hovered star
   const [failed, setFailed] = useState(false); // no WebGL2 (or shaders didn't compile): the link list is the page
-  const constellations = useMemo(() => galaxy && buildConstellations(galaxy.stars, galaxyCells(galaxy)), [galaxy]);
   const starIndex = useMemo(() => new Map(galaxy?.stars.map((star, i) => [star.slug, i])), [galaxy]);
 
   const focusPost = (slug) => {
@@ -49,16 +48,9 @@ export default function Galaxy() {
     if (input.current.focused === starIndex.get(slug)) input.current.focused = -1;
   };
 
-  useEffect(() => {
-    let live = true;
-    fetch('/api/galaxy/')
-      .then((res) => res.json())
-      .then((data) => live && setGalaxy(data))
-      .catch((error) => console.error('galaxy: could not load /api/galaxy/', error));
-    return () => { live = false; };
-  }, []);
-
-  useEffect(() => {
+  // A layout effect: its cleanup stops the frame loop in the same commit that removes the canvas, so no frame
+  // runs against detached refs (a passive cleanup runs after paint; a transition navigation leaves that gap).
+  useLayoutEffect(() => {
     if (!galaxy) return undefined;
     const origin = originCamera(galaxy);
     camera.current ??= initialCamera(origin.x, origin.y);
