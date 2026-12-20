@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { BrowserRouter, matchRoutes, useLocation, useRoutes } from 'react-router';
 import FadeAppBar from './FadeAppBar';
+import LoadingStars from './LoadingStars';
 import TwinklyStars from './TwinklyStars';
 import { ROUTES } from './routes';
 
@@ -21,7 +23,7 @@ function AppContent() {
       <FadeAppBar position="top" />
       <div style={BACKDROP} />
       {twinkle !== null && <TwinklyStars count={twinkle} pageKey={location.pathname} />}
-      {page}
+      <Suspense fallback={<LoadingStars />}>{page}</Suspense>
       <FadeAppBar position="bottom" />
     </>
   );

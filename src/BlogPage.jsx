@@ -2,7 +2,7 @@ import { useParams } from 'react-router';
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import Container from '@mui/material/Container';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { PrismAsyncLight as SyntaxHighlighter } from 'react-syntax-highlighter'; // each language loads on first use
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import rehypeRaw from 'rehype-raw';
 import remarkGfm from 'remark-gfm';
