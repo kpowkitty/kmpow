@@ -1,6 +1,6 @@
 #!/bin/sh
-# Test, build and upload a release (frontend build + backend code) to the server's staging folder, then print
-# the commands that install it in the jail (done by hand, as root on the server).
+# Test, build and upload a release (frontend build + backend code) to the server's staging folder.
+# Installing it on the server is done by hand.
 #
 # Needs a Host alias in ~/.ssh/config (the server's address lives there, not here), e.g.:
 #   Host kmpow
@@ -62,4 +62,4 @@ fi
 ssh $SSH_OPTS "$DEPLOY_HOST" "cd '$STAGING' && rm -rf '$RELEASE' && tar -xzf '$TARBALL' && rm '$TARBALL'"
 
 echo
-echo "==> Uploaded and verified: ~/$STAGING/$RELEASE on $DEPLOY_HOST (install steps: README.md, Deploy)"
+echo "==> Uploaded and verified: ~/$STAGING/$RELEASE on $DEPLOY_HOST"
