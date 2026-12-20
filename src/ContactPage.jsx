@@ -1,11 +1,37 @@
-import React, { useState, useEffect } from 'react';
-import { Box, Typography, IconButton, Paper, Container, Divider, TextField, Button, Alert } from '@mui/material';
+import { useState } from 'react';
+import { Box, Typography, IconButton, TextField, Button, Alert } from '@mui/material';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import LinkedInIcon from '@mui/icons-material/LinkedIn';
-import EmailIcon from '@mui/icons-material/Email';
 import SendIcon from '@mui/icons-material/Send';
+import GlassPage from './components/GlassPage';
 import { postJSON } from './lib/api';
+import { COLOR } from './theme/tokens';
 
+const SOCIAL = [
+  { label: 'github', href: 'https://github.com/kpowkitty', Icon: GitHubIcon },
+  { label: 'linkedin', href: 'https://linkedin.com/in/kpowkitty', Icon: LinkedInIcon },
+];
+
+const SOCIAL_BUTTON = {
+  color: 'white',
+  '&:hover': { color: COLOR.accent, transform: 'scale(1.1)' },
+  transition: 'all 0.3s ease',
+};
+
+const INTRO = (
+  <>
+    <Typography variant="h6" sx={{ textAlign: 'center', color: '#ccc', fontSize: '13px' }}>
+      Discrepancy in one of my blogs? Please let me know.
+    </Typography>
+    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 4, mb: 4 }}>
+      {SOCIAL.map(({ label, href, Icon }) => (
+        <IconButton key={label} aria-label={label} size="large" href={href} target="_blank" sx={SOCIAL_BUTTON}>
+          <Icon fontSize="large" />
+        </IconButton>
+      ))}
+    </Box>
+  </>
+);
 
 function ContactPage() {
   const [formStatus, setFormStatus] = useState("");
@@ -35,96 +61,7 @@ function ContactPage() {
   };
 
   return (
-    <Box
-      sx={{
-        position: 'relative',
-        minHeight: '100vh',
-        backgroundColor: 'transparent',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'white',
-        padding: { xs: 2, md: 4 },
-        pb: 10, // Add padding at bottom to account for app bar
-        pt: 10, // Add padding at top to account for app bar
-      }}
-    >
-
-      {/* Main Content */}
-      <Container maxWidth="md" sx={{ position: 'relative', zIndex: 1 }}>
-        <Paper 
-          elevation={6} 
-          sx={{ 
-            padding: 4, 
-            backgroundColor: 'rgba(0,0,0,0.6)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(155, 61, 255, 0.3)',
-            borderRadius: 2,
-          }}
-        >
-          <Typography 
-            variant="h3" 
-            sx={{ 
-              textAlign: 'center', 
-              color: '#9b3dff',
-              fontWeight: 'bold',
-              mb: 1,
-            }}
-          >
-            Contact Me
-          </Typography>
-          
-          <Typography 
-            variant="h6" 
-            sx={{ 
-              textAlign: 'center', 
-              color: '#ccc',
-              fontSize: '13px',
-            }}>
-            Discrepancy in one of my blogs? Please let me know.
-          </Typography>
-          
-          {/* Social Links */}
-          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 4, mb: 4 }}>
-            <IconButton 
-              aria-label="github" 
-              size="large"
-              href="https://github.com/kpowkitty" 
-              target="_blank"
-              sx={{ 
-                color: 'white',
-                '&:hover': { 
-                  color: '#9b3dff',
-                  transform: 'scale(1.1)',
-                },
-                transition: 'all 0.3s ease',
-              }}
-            >
-              <GitHubIcon fontSize="large" />
-            </IconButton>
-            
-            <IconButton 
-              aria-label="linkedin" 
-              size="large"
-              href="https://linkedin.com/in/kpowkitty" 
-              target="_blank"
-              sx={{ 
-                color: 'white',
-                '&:hover': { 
-                  color: '#9b3dff',
-                  transform: 'scale(1.1)',
-                },
-                transition: 'all 0.3s ease',
-              }}
-            >
-              <LinkedInIcon fontSize="large" />
-            </IconButton>
-          </Box>
-          
-          <Divider sx={{ bgcolor: 'rgba(155, 61, 255, 0.3)', my: 4 }} />
-          
-          {/* Contact Form */}
+    <GlassPage title="Contact Me" intro={INTRO}>
           <Box component="form" onSubmit={HandleSubmit}>
             <Typography variant="h5" sx={{ mb: 3, color: '#9b3dff' }}>
               Send a Message
@@ -215,18 +152,22 @@ function ContactPage() {
             
             <Button
               type="submit"
-              variant="contained"
+              variant="outlined"
               endIcon={formStatus === 'submitting' ? null : <SendIcon />}
               disabled={formStatus === 'submitting'}
               sx={{
-                bgcolor: '#9b3dff',
                 color: 'white',
+                borderColor: 'white',
+                transition: 'all 0.3s ease',
                 '&:hover': {
-                  bgcolor: 'rgba(155, 61, 255, 0.8)',
+                  color: COLOR.accent,
+                  borderColor: COLOR.accent,
+                  bgcolor: 'transparent',
+                  transform: 'scale(1.05)',
                 },
                 '&.Mui-disabled': {
-                  bgcolor: 'rgba(155, 61, 255, 0.5)',
-                  color: 'rgba(255, 255, 255, 0.7)',
+                  color: 'rgba(255, 255, 255, 0.5)',
+                  borderColor: 'rgba(255, 255, 255, 0.3)',
                 },
                 py: 1.5,
               }}
@@ -234,18 +175,7 @@ function ContactPage() {
               {formStatus === 'submitting' ? 'Sending...' : 'Send Message'}
             </Button>
           </Box>
-        </Paper>
-      </Container>
-
-      {/* CSS for twinkling animation */}
-      <style>{`
-        @keyframes twinkle {
-          0% { opacity: 0.2; }
-          50% { opacity: 1; }
-          100% { opacity: 0.2; }
-        }
-      `}</style>
-    </Box>
+    </GlassPage>
   );
 };
 

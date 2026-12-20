@@ -1,18 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Source+Code+Pro:ital,wght@0,200..900;1,200..900&family=Source+Sans+3:ital,wght@0,200..900;1,200..900&display=swap');
 
-.blog-content {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 0;
-  margin: 0;
-  font-family: 'Source Sans 3';
-  overflow-x: hidden;
-}
-
 .blog-container {
   max-width: 800px;
   dynamic: flex;
@@ -21,6 +8,6 @@
   padding-right: 20px;
 }
 
-a {
+.blog-container a {
   color: #7E00E6 !important;
 }

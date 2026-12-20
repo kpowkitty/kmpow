@@ -60,7 +60,7 @@ export function attachInput(element, queue, win = window) {
     pointerdown: (event) => {
       if (pointerId !== null || event.button !== 0) return;
       pointerId = event.pointerId;
-      element.setPointerCapture?.(event.pointerId);
+      element.setPointerCapture(event.pointerId);
       queue.push({ type: 'drag-start', x: event.clientX, y: event.clientY });
     },
     pointermove: (event) => {

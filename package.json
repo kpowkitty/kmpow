@@ -6,14 +6,9 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
-    "@mui/icons-material": "^7.0.0",
-    "@mui/lab": "^7.0.0",
-    "@mui/material": "^7.0.0",
-    "@testing-library/dom": "^10.4.0",
-    "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.2.0",
-    "@testing-library/user-event": "^13.5.0",
-    "marked": "^15.0.7",
+    "@mui/icons-material": "^7",
+    "@mui/lab": "^7",
+    "@mui/material": "^7",
     "pluralize": "^8.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -22,7 +17,6 @@
     "react-syntax-highlighter": "^15.6.1",
     "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.1",
-    "resend": "^4.2.0",
     "twgl.js": "^7.0.0"
   },
   "scripts": {
@@ -36,6 +30,9 @@
   "devDependencies": {
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.2.0",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",

@@ -11,6 +11,7 @@ import BlogAccessories from './BlogAccessories';
 import GlassPage from './components/GlassPage';
 import { useResource } from './lib/api';
 import NotFound from './NotFound';
+import { COLOR } from './theme/tokens';
 
 // Define custom style for variables
 const customStyle = {
@@ -30,7 +31,27 @@ const customStyle = {
   // Add more customizations here if necessary
 };
 
-const CodeBlock = ({ node, inline, className, children, ...props }) => {
+const GREEN = COLOR.blogGreen;
+
+const MARKDOWN = {
+  fontFamily: "'Source Sans 3'",
+  '& pre': { wordWrap: 'break-word', overflowWrap: 'break-word', whiteSpace: 'normal' },
+  '& p, & li, & h1, & h2, & h3, & h4': { color: GREEN },
+  '& ol': { color: GREEN, paddingLeft: '1.2em', marginBottom: '0.5em' },
+  '& li': { marginBottom: '0.5em' },
+  '& h1, & h2, & h4': { textAlign: 'center' },
+  '& h1, & h2': { border: 'none' },
+  '& h3': { borderBottom: `2px solid ${GREEN}` },
+  '& hr': {
+    width: 'calc(100% + 32px)',
+    marginLeft: '-16px',
+    marginRight: '-16px',
+    border: 'none',
+    borderTop: `1px solid ${GREEN}`,
+  },
+};
+
+const CodeBlock = ({ className, children }) => {
   const [copied, setCopied] = useState(false);
   const match = /language-(\w+)/.exec(className || '');
 
@@ -40,7 +61,7 @@ const CodeBlock = ({ node, inline, className, children, ...props }) => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  return !inline && match ? (
+  return match ? (
     <div style={{ position: 'relative' }}>
       <SyntaxHighlighter
         style={customStyle}
@@ -57,7 +78,6 @@ const CodeBlock = ({ node, inline, className, children, ...props }) => {
             fontFamily: 'monospace',
           }
         }}
-        {...props}
       >
         {String(children).replace(/\n$/, '')}
       </SyntaxHighlighter>
@@ -79,13 +99,7 @@ const CodeBlock = ({ node, inline, className, children, ...props }) => {
       </button>
     </div>
   ) : (
-    <code
-      className={className}
-      style={{
-          fontFamily: 'monospace',
-      }}
-      {...props}
-    >
+    <code className={className} style={{ fontFamily: 'monospace' }}>
       {children}
     </code>
   );
@@ -99,114 +113,11 @@ export default function BlogPage() {
 
   return (
     <GlassPage controls={<BlogAccessories />}>
-          <Container
-            className="blog-container"
-            disableGutters
-            maxWidth={false}
-            sx={{
-              '& pre': {
-                wordWrap: 'break-word',
-                overflowWrap: 'break-word',
-                whiteSpace: 'normal',
-              },
-            }}
-          >
-            <ReactMarkdown
-              rehypePlugins={[rehypeRaw]}
-              remarkPlugins={[remarkGfm]}
-              sx={{
-                '& pre': {
-                  wordWrap: 'break-word',
-                  overflowWrap: 'break-word',
-                  whiteSpace: 'normal',
-                },
-              }}
-              components={{
-                code: CodeBlock,
-                p: ({node, ...props}) => (
-                  <p
-                    style={{
-                      color: '#2DE600',
-                    }}
-                    {...props}
-                  />
-                ),
-                ol: ({ node, ...props }) => (
-                  <ol
-                    style={{
-                      color: '#2DE600',
-                      paddingLeft: '1.2em',
-                      marginBottom: '0.5em',
-                    }}
-                    {...props}
-                  />
-                ),
-
-                li: ({ node, ...props }) => (
-                  <li
-                    style={{
-                      color: '#2DE600',
-                      marginBottom: '0.5em',
-                    }}
-                    {...props}
-                  />
-                ),
-
-                h1: ({node, ...props}) => (
-                  <h1
-                    style={{
-                      textAlign: 'center',
-                      border: 'none',
-                      color: '#2DE600',
-                    }}
-                    {...props}
-                  />
-                ),
-                h2: ({node, ...props}) => (
-                  <h2
-                    style={{
-                      border: 'none',
-                      color: '#2DE600',
-                      textAlign: 'center',
-                    }}
-                    {...props}
-                  />
-                ),
-                h3: ({node, ...props}) => (
-                  <h3
-                    style={{
-                      color: '#2DE600',
-                      borderBottom: '2px solid #2DE600',
-                    }}
-                    {...props}
-                  />
-                ),
-                h4: ({node, ...props}) => (
-                  <h4
-                    style={{
-                      textAlign: 'center',
-                      color: '#2DE600',
-                    }}
-                    {...props}
-                  />
-                ),
-                hr: ({node, ...props}) => (
-                  <hr
-                    style={{
-                      width: 'calc(100% + 32px)',
-                      marginLeft: '-16px',
-                      marginRight: '-16px',
-                      border: 'none',
-                      borderTop: '1px solid #2DE600',
-                    }}
-                    {...props}
-                  />
-                )
-              }}
-            >
-              {content}
-            </ReactMarkdown>
-          </Container>
+      <Container className="blog-container" disableGutters maxWidth={false} sx={MARKDOWN}>
+        <ReactMarkdown rehypePlugins={[rehypeRaw]} remarkPlugins={[remarkGfm]} components={{ code: CodeBlock }}>
+          {content}
+        </ReactMarkdown>
+      </Container>
     </GlassPage>
   );
 }

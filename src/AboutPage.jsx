@@ -1,70 +1,16 @@
-import React, { useEffect } from 'react';
-import { Box, Typography, Paper, Container, Divider } from '@mui/material';
-import { useLocation } from 'react-router';
+import { Box, Typography } from '@mui/material';
+import GlassPage from './components/GlassPage';
 import LoadingStars from './LoadingStars';
 import { useResource } from './lib/api';
-import './AboutPage.css';
 
 const AboutPage = () => {
-  const location = useLocation();
   const { data, loading } = useResource('/api/about/');
   const aboutContent = data?.[0] ?? null; // the latest entry
-
-  useEffect(() => {
-    if (location.pathname === "/about") {
-      document.body.style.overflow = "auto";
-    }
-    return () => {
-      document.body.style.overflow = "auto";
-    };
-  }, [location]);
 
   if (loading) return <LoadingStars message="Loading About Page..." />;
 
   return (
-    <Box
-      className="about"
-      sx={{
-        position: 'relative',
-        minHeight: '100vh',
-        backgroundColor: 'transparent',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'white',
-        padding: { xs: 2, md: 4 },
-        pb: 10,
-        pt: 10,
-      }}
-    >
-
-      {/* Main Content */}
-      <Container maxWidth="md" sx={{ position: 'relative', zIndex: 2 }}>
-        <Paper
-          elevation={6}
-          sx={{
-            padding: 4,
-            backgroundColor: 'rgba(0,0,0,0.6)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(155, 61, 255, 0.3)',
-            borderRadius: 2,
-          }}
-        >
-          <Typography
-            variant="h3"
-            sx={{
-              textAlign: 'center',
-              color: '#9b3dff',
-              fontWeight: 'bold',
-              mb: 1,
-            }}
-          >
-            {aboutContent.title || 'About Me'}
-          </Typography>
-
-          <Divider sx={{ bgcolor: 'rgba(155, 61, 255, 0.3)', my: 4 }} />
-
+    <GlassPage title={aboutContent.title || 'About Me'}>
           <Box
             sx={{
               p: 3,
@@ -91,9 +37,7 @@ const AboutPage = () => {
               </Typography>
             )}
           </Box>
-        </Paper>
-      </Container>
-    </Box>
+    </GlassPage>
   );
 };
 

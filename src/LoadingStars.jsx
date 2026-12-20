@@ -1,10 +1,9 @@
-import React from 'react';
 import { Box, Typography } from '@mui/material';
 import TwinklyStars from './TwinklyStars';
 
-const LoadingStars = ({ message = 'Loading...', starCount = 50 }) => (
+const LoadingStars = ({ message = 'Loading...' }) => (
   <Box sx={{ minHeight: '100vh', position: 'relative', backgroundColor: 'black', color: '#9b3dff' }}>
-    <TwinklyStars starCount={starCount} />
+    <TwinklyStars />
 
     <Box
       sx={{

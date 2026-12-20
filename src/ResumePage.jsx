@@ -1,10 +1,11 @@
-import React from 'react';
-import { Box, Typography, Paper, Container, Divider, Chip, Link } from '@mui/material';
+import { Box, Typography, Paper, Divider, Chip, Link } from '@mui/material';
 import { Masonry } from '@mui/lab';
 import ReactMarkdown from 'react-markdown';
 import pluralize from 'pluralize';
+import GlassPage from './components/GlassPage';
 import LoadingStars from './LoadingStars';
 import { useResource } from './lib/api';
+import { COLOR } from './theme/tokens';
 
 const pluralExceptions = {
   'API': 'APIs',
@@ -71,7 +72,7 @@ const WorkExperienceItem = ({ work }) => (
           <ReactMarkdown
             components={{
               p: ({ children }) => <span>{children}</span>,
-              a: ({ href, children }) => <Link href={href} target="_blank" rel="noopener" sx={{ color: '#9b3dff', ml: 1 }}>{children}</Link>
+              a: ({ href, children }) => <Link href={href} target="_blank" rel="noopener" sx={{ color: COLOR.link, ml: 1 }}>{children}</Link>
             }}
           >
             {work.links}
@@ -189,12 +190,7 @@ const ResumePage = () => {
   const skills = (techStack.data ?? []).map(cat => ({ category: cat.category, tags: cat.tags }));
 
   return (
-    <Box sx={{ position: 'relative', minHeight: '100vh', backgroundColor: 'transparent', color: 'white', pb: 10, pt: 10 }}>
-
-      <Container maxWidth="md" sx={{ position: 'relative', zIndex: 2, mt: '8vh' }}>
-        <Paper sx={{ padding: 4, backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(10px)', border: '1px solid rgba(155, 61, 255, 0.3)', borderRadius: 2 }} elevation={6}>
-          <Typography variant="h3" sx={{ textAlign: 'center', color: '#9b3dff', fontWeight: 'bold', mb: 1 }}>Resume</Typography>
-          <Divider sx={{ bgcolor: 'rgba(155, 61, 255, 0.3)', my: 4 }} />
+    <GlassPage title="Resume">
 
           <Section title="Work Experience">
             {workExperience.length ? workExperience.map(w => <WorkExperienceItem key={w.id} work={w} />)
@@ -228,17 +224,7 @@ const ResumePage = () => {
               </Typography>
             )}
           </Section>
-        </Paper>
-      </Container>
-
-      <style>{`
-        @keyframes twinkle {
-          0% { opacity: 0.2; }
-          50% { opacity: 1; }
-          100% { opacity: 0.2; }
-        }
-      `}</style>
-    </Box>
+    </GlassPage>
   );
 };
 
