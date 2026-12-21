@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react';
 import Galaxy from '../../src/galaxy/Galaxy';
-import { loadCamera, saveCamera } from '../../src/galaxy/cameraMemory';
+import { loadCamera, loadFound, saveCamera, saveFound } from '../../src/galaxy/cameraMemory';
 import { originCamera } from '../../src/galaxy/instances';
 import { createRenderer } from '../../src/galaxy/renderer';
 import { mockApi, readSnapshot } from './support/mockApi';
@@ -45,6 +45,33 @@ describe('loadCamera / saveCamera', () => {
     const blocked = () => { throw new DOMException('denied', 'SecurityError'); };
     expect(() => saveCamera({ x: 1, y: 2 }, blocked)).not.toThrow();
     expect(loadCamera(blocked)).toBeNull();
+  });
+});
+
+describe('loadFound / saveFound', () => {
+  test('saved categories come back', () => {
+    saveFound(new Set(['Linux', 'FreeBSD']));
+    expect(loadFound()).toEqual(new Set(['Linux', 'FreeBSD']));
+  });
+
+  test.each([
+    ['nothing saved', null],
+    ['not JSON', '{oops'],
+    ['not a list', JSON.stringify({ Linux: true })],
+  ])('%s: nothing found yet', (_, stored) => {
+    if (stored !== null) sessionStorage.setItem('galaxy:found', stored);
+    expect(loadFound()).toEqual(new Set());
+  });
+
+  test('non-text entries are dropped', () => {
+    sessionStorage.setItem('galaxy:found', JSON.stringify(['Linux', 3, null]));
+    expect(loadFound()).toEqual(new Set(['Linux']));
+  });
+
+  test('blocked storage neither throws nor remembers', () => {
+    const blocked = () => { throw new DOMException('denied', 'SecurityError'); };
+    expect(() => saveFound(new Set(['Linux']), blocked)).not.toThrow();
+    expect(loadFound(blocked)).toEqual(new Set());
   });
 });
 

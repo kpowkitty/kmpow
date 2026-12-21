@@ -221,7 +221,7 @@ tests/
     - Node 24 on FreeBSD (`www/node24`) for builds.
     - Check once with `curl -I` on a prod `/api/` URL: an ETag (Nginx gzip makes it `W/"…"`, which Django still matches) and `Cache-Control: no-cache`; a repeat with `If-None-Match` gives 304.
   - To verify on the Mac: `python3 tests/run.py ci` (the `start_db` change under Docker Desktop).
-- **Part 6 (Vite) is done** (decided 2026-12-19: CRA is deprecated; move before cleanup so lint fixes target the new setup). Then the camera memory (done, see Part 4 ideas), then Part 7 (done, below). NEXT: styling.
+- **Part 6 (Vite) is done** (decided 2026-12-19: CRA is deprecated; move before cleanup so lint fixes target the new setup). Then the camera memory (done, see Part 4 ideas), then Part 7 (done, below). Styling round 1 is done (below). NEXT: the 3D galaxy experiment.
   - **Vite 8** (Rolldown) + `@vitejs/plugin-react` replace `react-scripts`. `index.html` lives at the repo root and loads `/src/index.jsx`.
   - **`vite.config.js` is the one config** for dev, build and tests:
     - dev server on port 3000 (`strictPort`), proxying `/api` to `tests/dev.py`'s Django on :8000;
@@ -364,6 +364,17 @@ tests/
 - **Lint and build are test suites:** `python3 tests/run.py lint` / `build` (compose services `frontend-lint` / `frontend-build` reuse the frontend image), both in `CI_CONFIGS`.
 - **Postgres only when needed (user, 2026-12-20):** `Suite.needs_db` (backend, integration, snapshots). `run.py` starts and waits for the db only if a suite in the config needs it; other suites run with `compose run --no-deps`, so `backend-unit`, `frontend`, `lint` and `build` never start it.
 - Left over: `public/content/*.md` can go once it's confirmed the DB content matches.
+
+**Styling round 1 (2026-12-21, after the first refresh deploy).** About and Resume content is edited in the admin.
+- **Bars:** each bar's blur moved onto one `shadeFor(position)` layer behind it (`FadeAppBar.jsx`): 5px blur + 35% tint over the bar, fading out over 30px (`SHADE`). The old 90%-black gradient (25–35vh) is gone, so the stars show through. `LAYOUT.barPx` (`theme/tokens.js`) is the one bar height. The footer reads `© SITE_SINCE–<current year>`.
+- **Blog stars 45px** (was 30), glow 8/12. `BLOG_CLEAR_PX` is computed from the star sizes. The outline is `STAR_POINTS` (the MUI icon's 10 corners) in `sprite.js`; the `STAR_PATH` string is gone.
+- **Dust:** `DUST` in `config.js`, tiny glowing dots like `TwinklyStars` (green, plus a sparse purple layer). The renderer draws background **layers** back to front (dust, then background stars) with the same background program; each layer has its own seed (`galaxy.seed ^ salt`), density, size, spacing and sprite (`drawDotSprite`). No shader change.
+- **Parallax (user, 2026-12-21):** each background layer follows `parallax` of the camera's movement (dust 0.6, `BG_STAR_PARALLAX` 0.8; blog stars and lines 1, so picking stays exact). `parallax.js`: `trackLag` accumulates the lag from the short-way movement each frame (no jump at the seam) and `layerCamera` is where the layer is drawn from. Only parallax-1 layers keep clear of blog stars; slower layers pass behind them.
+- **Hint arrow (user, 2026-12-21):** a guide, not a control (no click or hover, `aria-hidden`; `GalaxyLinks` lists the posts for screen readers).
+  - Hidden: any input or camera motion restarts a 5s wait (`HINT.idleMs`). Then **one** arrow fades in at the screen edge, toward the nearest star of the nearest category **not found yet** and not on screen; once all are found, the nearest off screen. It stays (through panning and stillness) until that category is on screen, then fades out and the wait restarts.
+  - A category is found once any of its stars is on screen (not under a bar). Found categories persist per tab (`loadFound`/`saveFound` in `cameraMemory.js`).
+  - Logic is pure in `hint.js` (works on world offsets, not the 2D projection, so it should survive a 3D renderer); `HintArrow.jsx` is the look (yellow `#ffff40`, glow, breathing); `Galaxy.jsx` steps it per frame and writes the arrow's transform through a ref.
+- **Rejected (user, 2026-12-21):** faceted, lit blog stars (a normal-map shader) "look fake" next to the flat sky; removed. Next, as a separate experiment after this deploy: a **real 3D galaxy** (the 2D lens fakes the globe and the stars don't truly bend with it). That would replace the renderer's core (positions, lens, draw order, sprites, picking).
 
 ## Verification
 - `python3 tests/run.py ci` is green (backend, frontend, lint and build).

@@ -1,5 +1,5 @@
 import { blogCellMask, starsForCell, visibleSquare } from '../../src/galaxy/background';
-import { BG_STAR_SIZE, BLOG_CLEAR_PX, CELL_PX, DENSITY } from '../../src/galaxy/config';
+import { BG_STAR_PARALLAX, BG_STAR_SIZE, BLOG_CLEAR_PX, CELL_PX, DENSITY, DUST } from '../../src/galaxy/config';
 import { cellKey } from '../../src/galaxy/grid';
 import { maxStarsPerCell, twinkleSeconds } from '../../src/galaxy/shaders/background.generated';
 
@@ -104,6 +104,20 @@ describe('config fits the shader', () => {
   test('density stays within the GPU\'s fixed stars per cell, and sizes stay positive (size 0 marks an empty slot)', () => {
     expect(DENSITY.max).toBeLessThanOrEqual(maxStarsPerCell());
     expect(BG_STAR_SIZE.min).toBeGreaterThan(0);
+  });
+
+  test('every dust layer fits the shader the same way', () => {
+    for (const dust of DUST) {
+      expect(dust.density.max).toBeLessThanOrEqual(maxStarsPerCell());
+      expect(dust.dotPx.min).toBeGreaterThan(0);
+    }
+  });
+
+  test('background layers sit behind the blog stars: parallax in (0, 1]', () => {
+    for (const parallax of [BG_STAR_PARALLAX, ...DUST.map((dust) => dust.parallax)]) {
+      expect(parallax).toBeGreaterThan(0);
+      expect(parallax).toBeLessThanOrEqual(1);
+    }
   });
 
   test('the blog clearing stays under half a cell, so only the blog star\'s own cell can be too close', () => {

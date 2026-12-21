@@ -2,9 +2,9 @@
 
 export const CELL_PX = 120;
 
-// Blog stars, matching the old page: StarOutlinedIcon at fontSize 30, #43fc1e, drop-shadow(0 0 5px #43fc1e).
-// Hover: scale(2) over 0.3s ease-in-out; the glow switches to 8px instantly (only transform was transitioned).
-export const BLOG_STAR = { iconPx: 30, color: '#43fc1e', glowPx: 5, hoverGlowPx: 8, hoverScale: 2, hoverMs: 300 };
+// Blog stars: the old page's StarOutlinedIcon look (#43fc1e with a drop-shadow glow), 1.5x its size so posts stand
+// out from the background stars. Hover: scale(2) over 0.3s ease-in-out; the glow switches to hoverGlowPx instantly.
+export const BLOG_STAR = { iconPx: 45, color: '#43fc1e', glowPx: 8, hoverGlowPx: 12, hoverScale: 2, hoverMs: 300 };
 
 // CSS ease-in-out, as cubic-bezier control points.
 export const EASE_IN_OUT = [0.42, 0, 0.58, 1];
@@ -26,6 +26,17 @@ export const DENSITY = { min: 0, max: 4 };
 export const BG_STAR_SIZE = { min: 1, max: 20 };
 export const BG_STAR_COLOR = '#25d602';
 
+// Dust: tiny round glowing dots under the background stars, like the other pages' TwinklyStars (green, with about
+// one in five purple). One layer per entry, generated like the background stars; salt gives each layer its own
+// placement. dotPx is the dot's size before its glow; density at most background.glsl's MAX_STARS_PER_CELL.
+// parallax: how much of the camera's movement a layer follows. 1 moves with the blog stars; lower drifts slower and
+// reads as farther away. Blog stars and constellation lines are always 1, so picking stays exact.
+export const DUST = [
+  { color: '#2cfc03', glowPx: 5, dotPx: { min: 1, max: 4 }, density: { min: 1, max: 4 }, minGapPx: 10, parallax: 0.6, salt: 0x51ed270b },
+  { color: '#9b3dff', glowPx: 10, dotPx: { min: 1, max: 4 }, density: { min: 0, max: 1 }, minGapPx: 10, parallax: 0.6, salt: 0x2545f491 },
+];
+export const BG_STAR_PARALLAX = 0.8;
+
 // Background star twinkle, from the old TwinklyStars: opacity low → 1 → low, eased, each star on its own loop.
 export const TWINKLE = { low: 0.2, minSec: 3, maxSec: 8 };
 
@@ -33,9 +44,18 @@ export const TWINKLE = { low: 0.2, minSec: 3, maxSec: 8 };
 export const BG_STAR_MIN_GAP_PX = 24;
 export const BG_STAR_TRIES = 8;
 
-// Background stars keep this far from a blog star's center: half the blog icon (15) + half the biggest background
-// star (10) + 5. Must stay under half a cell, so only the blog star's own cell needs checking.
-export const BLOG_CLEAR_PX = 30;
+// Background stars keep this far from a blog star's center: half the blog icon + half the biggest background star
+// + 5. Must stay under half a cell, so only the blog star's own cell needs checking.
+export const BLOG_CLEAR_PX = BLOG_STAR.iconPx / 2 + BG_STAR_SIZE.max / 2 + 5;
+
+// The hint arrow: after idleMs without activity it fades in at the screen edge, pointing toward the nearest
+// constellation not found yet, and stays until that constellation is on screen. A guide only (not clickable).
+//   sizePx, insetPx: the arrow's size and its distance from the screen edge (and from the bars)
+//   opacity, glowPx, color: its resting look; it breathes down to opacity × pulseLow over pulseSec
+export const HINT = {
+  idleMs: 5000, fadeInMs: 1500, fadeOutMs: 800,
+  sizePx: 48, insetPx: 28, color: '#ffff40', opacity: 0.8, glowPx: 10, pulseSec: 2.5, pulseLow: 0.5,
+};
 
 // 0 = flat; higher = stronger curve toward the edges.
 export const LENS_STRENGTH = 1.0;

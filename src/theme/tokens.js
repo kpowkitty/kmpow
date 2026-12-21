@@ -8,3 +8,7 @@ export const COLOR = {
   blogGreen: '#2DE600', // blog text, the 404 page
   link: '#7E00E6', // blog links and arrows
 };
+
+export const LAYOUT = {
+  barPx: 50, // the top app bar and the bottom footer bar; the galaxy's hint arrow stays clear of both
+};

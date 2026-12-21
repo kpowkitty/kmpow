@@ -1,0 +1,5 @@
+/* The hint arrow's breathing: full to --hint-low of its opacity and back. */
+@keyframes hint-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: var(--hint-low); }
+}

@@ -2,11 +2,12 @@ import * as twgl from 'twgl.js';
 
 import { blogCellMask, visibleSquare } from './background';
 import {
-  BG_STAR_COLOR, BG_STAR_MIN_GAP_PX, BG_STAR_SIZE, BG_STAR_TRIES, BLOG_CLEAR_PX, BLOG_STAR, CELL_PX, CONSTELLATION_LINE, DENSITY, EASE_IN_OUT,
-  SPRITE_SCALE, TWINKLE, lensInvRadius,
+  BG_STAR_COLOR, BG_STAR_MIN_GAP_PX, BG_STAR_PARALLAX, BG_STAR_SIZE, BG_STAR_TRIES, BLOG_CLEAR_PX, BLOG_STAR, CELL_PX, CONSTELLATION_LINE, DENSITY, DUST,
+  EASE_IN_OUT, SPRITE_SCALE, TWINKLE, lensInvRadius,
 } from './config';
 import { wrap } from './grid';
 import { galaxyCells, galaxyWorld, starCenters } from './instances';
+import { layerCamera, trackLag } from './parallax';
 import { hexToRgb, lineInstances, lineStrip } from './lines';
 import { ANIMATION_GLSL } from './shaders/animation.generated';
 import { BACKGROUND_GLSL } from './shaders/background.generated';
@@ -19,7 +20,7 @@ import { LINE_FRAG_GLSL } from './shaders/line.frag.generated';
 import { LINE_VERT_GLSL } from './shaders/line.vert.generated';
 import { STAR_FRAG_GLSL } from './shaders/star.frag.generated';
 import { STAR_VERT_GLSL } from './shaders/star.vert.generated';
-import { drawStarSprite } from './sprite';
+import { drawDotSprite, drawStarSprite } from './sprite';
 
 const PRELUDE = '#version 300 es\nprecision highp float;\n';
 const CORNERS = [-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]; // one quad as a triangle strip
@@ -78,15 +79,39 @@ export function createRenderer(canvas, { galaxy, edges, getCamera, onFrame = () 
     src: blogCellMask(blogCells, cells), width: cells.cols, height: cells.rows,
     internalFormat: gl.R8, format: gl.RED, type: gl.UNSIGNED_BYTE, min: gl.NEAREST, mag: gl.NEAREST, wrap: gl.CLAMP_TO_EDGE, auto: false,
   });
-  const backgroundSprite = twgl.createTexture(gl, {
-    src: drawStarSprite({ iconPx: BG_STAR_SIZE.max, glowPx: 0, color: BG_STAR_COLOR, scale: SPRITE_SCALE }).canvas,
-    premultiplyAlpha: 1, min: gl.LINEAR_MIPMAP_LINEAR, mag: gl.LINEAR,
+  const spriteOnGpu = (canvas) => twgl.createTexture(gl, { src: canvas, premultiplyAlpha: 1, min: gl.LINEAR_MIPMAP_LINEAR, mag: gl.LINEAR });
+  // Background layers, back to front: the dust, then the background stars. size is the whole sprite's px (glow
+  // included), since the shader sizes the quad; a dot sprite scales with its dot, so the range scales by the padding.
+  const dustLayers = DUST.map((dust) => {
+    const sprite = drawDotSprite({ dotPx: dust.dotPx.max, glowPx: dust.glowPx, color: dust.color, scale: SPRITE_SCALE });
+    const perDotPx = sprite.quadPx / dust.dotPx.max;
+    return {
+      seed: (galaxy.seed ^ dust.salt) >>> 0,
+      density: dust.density,
+      size: [dust.dotPx.min * perDotPx, sprite.quadPx],
+      minGap: dust.minGapPx,
+      parallax: dust.parallax,
+      lag: { x: 0, y: 0 },
+      texture: spriteOnGpu(sprite.canvas),
+    };
   });
+  const starLayer = {
+    seed: galaxy.seed,
+    density: DENSITY,
+    size: [BG_STAR_SIZE.min, BG_STAR_SIZE.max],
+    minGap: BG_STAR_MIN_GAP_PX,
+    parallax: BG_STAR_PARALLAX,
+    lag: { x: 0, y: 0 },
+    texture: spriteOnGpu(drawStarSprite({ iconPx: BG_STAR_SIZE.max, glowPx: 0, color: BG_STAR_COLOR, scale: SPRITE_SCALE }).canvas),
+  };
+  const backgroundLayers = [...dustLayers, starLayer];
+  const maxBackgroundPx = Math.max(...backgroundLayers.map((layer) => layer.size[1]));
   const backgroundBuffers = twgl.createBufferInfoFromArrays(gl, { a_corner: { numComponents: 2, data: CORNERS } });
   const background = twgl.createVertexArrayInfo(gl, backgroundProgram, backgroundBuffers);
 
   let started = null;
   let previous = null;
+  let previousCamera = null; // for the parallax lag: the camera's movement since the last frame
   let frame = requestAnimationFrame(function draw(now) {
     onFrame(previous === null ? 0 : now - previous, now);
     started ??= now;
@@ -120,32 +145,41 @@ export function createRenderer(canvas, { galaxy, edges, getCamera, onFrame = () 
       });
       twgl.drawBufferInfo(gl, lines, gl.TRIANGLE_STRIP, strip.length / 2, 0, edges.length);
     }
-    const square = visibleSquare(viewport, view.u_invR, cells);
+    const square = visibleSquare(viewport, view.u_invR, cells, { maxStarPx: maxBackgroundPx });
     gl.useProgram(backgroundProgram.program);
     twgl.setBuffersAndAttributes(gl, backgroundProgram, background);
     twgl.setUniforms(backgroundProgram, {
       ...view,
       u_cells: [cells.cols, cells.rows],
-      u_firstCell: [
-        wrap(Math.floor(camera.x / CELL_PX) - Math.floor(square.cols / 2), cells.cols),
-        wrap(Math.floor(camera.y / CELL_PX) - Math.floor(square.rows / 2), cells.rows),
-      ],
       u_square: [square.cols, square.rows],
-      u_slots: DENSITY.max,
-      u_seed: galaxy.seed,
       u_cellPx: CELL_PX,
-      u_density: [DENSITY.min, DENSITY.max],
-      u_size: [BG_STAR_SIZE.min, BG_STAR_SIZE.max],
-      u_minGap: BG_STAR_MIN_GAP_PX,
       u_tries: BG_STAR_TRIES,
-      u_clearPx: BLOG_CLEAR_PX,
       u_blogCells: blogCellTexture,
       u_seconds: (now - started) / 1000,
       u_twinkle: [TWINKLE.low, TWINKLE.minSec, TWINKLE.maxSec],
       u_ease: EASE_IN_OUT,
-      u_sprite: backgroundSprite,
     });
-    twgl.drawBufferInfo(gl, background, gl.TRIANGLE_STRIP, 4, 0, square.cols * square.rows * DENSITY.max);
+    for (const layer of backgroundLayers) {
+      layer.lag = trackLag(layer.lag, previousCamera, camera, layer.parallax, world);
+      const from = layerCamera(camera, layer.lag, world);
+      twgl.setUniforms(backgroundProgram, {
+        u_camera: [from.x, from.y],
+        u_firstCell: [
+          wrap(Math.floor(from.x / CELL_PX) - Math.floor(square.cols / 2), cells.cols),
+          wrap(Math.floor(from.y / CELL_PX) - Math.floor(square.rows / 2), cells.rows),
+        ],
+        // Keeping clear of blog stars only lines up in a layer that moves with them; slower layers pass behind.
+        u_clearPx: layer.parallax === 1 ? BLOG_CLEAR_PX : 0,
+        u_slots: layer.density.max,
+        u_seed: layer.seed,
+        u_density: [layer.density.min, layer.density.max],
+        u_size: layer.size,
+        u_minGap: layer.minGap,
+        u_sprite: layer.texture,
+      });
+      twgl.drawBufferInfo(gl, background, gl.TRIANGLE_STRIP, 4, 0, square.cols * square.rows * layer.density.max);
+    }
+    previousCamera = { x: camera.x, y: camera.y };
     if (count) {
       gl.useProgram(program.program);
       twgl.setBuffersAndAttributes(gl, program, stars);
@@ -173,7 +207,8 @@ export function createRenderer(canvas, { galaxy, edges, getCamera, onFrame = () 
       gl.deleteVertexArray(lines.vertexArrayObject);
       gl.deleteVertexArray(background.vertexArrayObject);
       [buffers, lineBuffers, backgroundBuffers].forEach((info) => Object.values(info.attribs).forEach((attrib) => gl.deleteBuffer(attrib.buffer)));
-      [sprite.texture, hoverSprite.texture, backgroundSprite, blogCellTexture].forEach((texture) => gl.deleteTexture(texture));
+      [sprite.texture, hoverSprite.texture, ...backgroundLayers.map((layer) => layer.texture), blogCellTexture]
+        .forEach((texture) => gl.deleteTexture(texture));
       [program, lineProgram, backgroundProgram].forEach((info) => gl.deleteProgram(info.program));
     },
   };
